@@ -64,6 +64,10 @@ impl EspressoStateSnapshot {
             Ok(time) => time,
             Err(err) => Duration::new(0, 0),
         };
+        let pressure_change_speed = match calculate_presssure_change_speed(pressure, elapsed_time) {
+            Ok(pressure_change_speed) => pressure_change_speed,
+            Err(err) => 0.0,
+        };
         let espresso_snapshot = EspressoStateSnapshot {
             pressure: pressure,
             boiler_temp: temperature::read_temperature()?,
@@ -77,7 +81,7 @@ impl EspressoStateSnapshot {
             elapsed_time_from_last_read: elapsed_time,
             espresso_flow: calculate_espresso_flow()?,
             // TODO calculate pressure change speed
-            pressure_change_speed: 0.0,
+            pressure_change_speed,
             pump_flow: get_pump_flow(cps, &pressure),
         };
         Ok(espresso_snapshot)
@@ -114,20 +118,19 @@ fn calculate_elapsed_time_from_last_snapshot(current_time: SystemTime) -> Result
         unreachable!("failed to get stack")
     }
 }
-fn calculate_presssure_change_speed(
-    current_pressure: f32,
-    current_time: SystemTime,
-) -> Result<f32> {
+fn calculate_presssure_change_speed(current_pressure: f32, elapsed_time: Duration) -> Result<f32> {
     if let Some(stack) = ESPRESSO_SYSTEM_STACK.get() {
         let stack = stack.lock().expect("Failed to acquire lock");
-        let duration = stack[stack.len() - 1]
-            .time
-            .duration_since(current_time)
-            .unwrap();
-        return Ok((current_pressure - stack[stack.len() - 1].pressure) / duration.as_secs_f32());
-    } else {
-        unreachable!("failed to get stack");
+        if stack.len() <= 0 {
+            return Ok(0.0);
+        }
+
+        return Ok(
+            (current_pressure - stack[stack.len() - 1].pressure) / elapsed_time.as_secs_f32()
+        );
     }
+
+    unreachable!("failed to get stack");
 }
 
 fn calculated_weight() {

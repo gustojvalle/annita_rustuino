@@ -1,7 +1,10 @@
 use crate::{
-    actuators::pump::set_pump_pressure,
+    actuators::pump::{set_pump_off, set_pump_pressure},
     board::board::Board,
-    functional::espresso_state::{push_snapshot, EspressoStateSnapshot},
+    functional::{
+        espresso,
+        espresso_state::{push_snapshot, EspressoStateSnapshot},
+    },
     BOARD, ESPRESSO_SYSTEM_STACK,
 };
 use esp32_nimble::utilities::mutex::MutexGuard;
@@ -63,10 +66,14 @@ pub fn init_espresso_config() {
 static ESPRESSO_CONFIG: OnceCell<Mutex<EspressoConfig>> = OnceCell::new();
 pub fn do_analog_espresso(config: &EspressoConfig, board: &mut Board) {
     println!("doing analog espresso");
-    let mut button_state = true;
+    let mut button_state = board.get_button_state();
     while button_state {
         button_state = board.get_button_state();
+        board.set_three_way_valve_on();
+
         if !button_state {
+            board.set_three_way_valve_off();
+            set_pump_off();
             break;
         }
         println!("Making espresso");

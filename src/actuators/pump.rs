@@ -1,3 +1,6 @@
+use anyhow::Ok;
+use esp_idf_hal::io::Error;
+
 use crate::functional::espresso_state::EspressoStateSnapshot;
 
 pub const PRESSURE_INEFFICIENCY_COEFFICIENT: [f32; 7] =
@@ -78,11 +81,11 @@ pub fn set_pump_pressure(
     set_pump_to_raw_value((pump_pct * PUMP_RANGE as f32) as u8);
 }
 
-fn set_pump_off() {
+pub fn set_pump_off() {
     pump_set(0);
 }
 
-fn set_pump_full_on() {
+pub fn set_pump_full_on() {
     pump_set(PUMP_RANGE);
 }
 
@@ -135,7 +138,10 @@ fn set_pump_flow(
 // Paceholder functions for pump control, watchdog, etc.
 fn pump_set(val: u8) {
     // Set the pump to the given raw value
-    rbd_dimmer::set_power(0, val).unwrap();
+    match rbd_dimmer::set_power(0, val) {
+        Err(err) => println!("failed {:}", err),
+        _ => println!("Worked"),
+    };
 }
 
 // Placeholder for TIM9, assuming a constant value or variable

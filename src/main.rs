@@ -2,6 +2,7 @@ use anyhow::{bail, Result};
 use board::board::Board;
 use coffee_machine::config::CoffeeMachineConfig;
 use esp32_nimble::{uuid128, NimbleProperties};
+use esp_idf_hal::gpio::Gpio19;
 use esp_idf_hal::gpio::Gpio2;
 use esp_idf_hal::gpio::PinDriver;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
@@ -78,7 +79,8 @@ pub fn init_machine_config(board: &mut Board) {
 
 fn init_bluetooth(
     board: &mut Board,
-    onboard_led:&mut Arc<Mutex<PinDriver<'static, Gpio2, esp_idf_hal::gpio::Output>>>,
+    onboard_led: &mut Arc<Mutex<PinDriver<'static, Gpio2, esp_idf_hal::gpio::Output>>>,
+    three_way_valve:&mut  Arc<Mutex<PinDriver<'static, Gpio19, esp_idf_hal::gpio::Output>>>,
 ) {
     let snapshot_service =
         board.set_ble_service(uuid128!("02550882-1f94-4b1e-a448-e2f7691ac386"), "snapshot");
@@ -116,19 +118,23 @@ fn init_bluetooth(
     );
 
     let onboard_led_clone = onboard_led.clone();
+    let three_way_valve_clone = three_way_valve.clone();
     machine_config_publisher.lock().on_write(move |val| {
         let mut onboard_led = onboard_led_clone.lock().unwrap();
+        let mut three_way_valve = three_way_valve_clone.lock().unwrap();
         log::info!(
             "Configuration recv_data: {:?}, current_data: {:?}",
             std::str::from_utf8(&mut val.recv_data()),
             std::str::from_utf8(&mut val.current_data())
         );
 
-
         // Try to parse the JSON data
         let json: Result<Res, serde_json::Error> = serde_json::from_slice(val.recv_data());
         match json {
             Ok(parsed_data) => {
+                if parsed_data.led.is_none() {
+                    return;
+                }
                 let led_level = if parsed_data.led.unwrap() {
                     esp_idf_hal::gpio::Level::Low
                 } else {
@@ -137,6 +143,9 @@ fn init_bluetooth(
 
                 if let Err(e) = onboard_led.set_level(led_level) {
                     log::error!("Failed to set LED level: {:?}", e);
+                }
+                if let Err(e) = three_way_valve.set_level(led_level) {
+                    log::error!("Failed to set three way valve level: {:?}", e);
                 }
             }
             Err(e) => {
@@ -210,8 +219,9 @@ fn main() -> Result<()> {
     let machine_lock = machine_config.lock().unwrap();
     let machine_config_string = serde_json::to_string(&*machine_lock).unwrap();
     let mut onboard_led = board_main.onboard_led.clone();
+    let mut three_way_valve = board_main.three_way_valve.clone();
 
-    init_bluetooth(&mut board_main,&mut onboard_led);
+    init_bluetooth(&mut board_main, &mut onboard_led, &mut three_way_valve);
 
     board_main
         .ble_characteristics
@@ -230,7 +240,7 @@ fn main() -> Result<()> {
         //     Ok(pressure) => pressure,
         //     Err(_) => 0.0,
         // };
-
+        //
         // let espresso_snapshot = EspressoStateSnapshot::get_state(&mut board_main).unwrap();
         // functional::espresso_state::push_snapshot(espresso_snapshot.clone());
         //
@@ -249,6 +259,7 @@ fn main() -> Result<()> {
         // // Borrow button state immutably
         let button_state = board_main.get_button_state();
         if button_state {
+            log::info!("making espresso");
             functional::espresso::do_espresso(&mut *board_main);
         }
 

@@ -8,12 +8,19 @@ use esp32_nimble::{
 };
 use esp_idf_hal::adc::ADC2;
 use esp_idf_hal::gpio::{
-    AnyInputPin, AnyOutputPin, Gpio12, Gpio17, Gpio18, Gpio19, Gpio2, Gpio20, Gpio21, Gpio22, Gpio25, Input, Output, Pin, PinDriver, Pull
+    AnyIOPin, AnyInputPin, AnyOutputPin, Gpio12, Gpio15, Gpio17, Gpio18, Gpio19, Gpio2, Gpio20, Gpio21, Gpio22, Gpio25, Gpio34, Gpio35, Gpio37, Gpio4, Gpio5, Input, Output, OutputPin, Pin, PinDriver, Pull
 };
+use esp_idf_hal::peripheral::Peripheral;
+use esp_idf_hal::spi::config::{Config, MODE_0, MODE_1};
+use esp_idf_hal::spi::{
+    self, Spi, SpiDeviceDriver, SpiDriver, SpiDriverConfig, SpiError, SPI1, SPI2,
+};
+use esp_idf_hal::units::Hertz;
 use esp_idf_svc::hal::modem::Modem;
 use esp_idf_svc::hal::prelude::Peripherals;
 use esp_idf_sys::{ble_uuid128_t, ble_uuid_any_t};
 use log::info;
+use max6675_hal::Max6675;
 use rbd_dimmer::{DevicesDimmerManager, DevicesDimmerManagerConfig, DimmerDevice};
 use serde_json::Map;
 use std::collections::HashMap;
@@ -41,17 +48,17 @@ pub struct Board<'a> {
     pub button_state: bool,
     pub pump: Gpio17,
     pub boiller: PinDriver<'a, Gpio18, Output>,
-    pub three_way_valve: Gpio19,
+    pub three_way_valve: Arc<Mutex<PinDriver<'a, Gpio19, esp_idf_hal::gpio::Output>>>,
     pub temperature_sensor_one: Gpio20,
     pub temperature_sensor_two: Gpio21,
-    pub temperature_sensor_three: Gpio22,
+    // pub temperature_sensor_three: Gpio22,
     pub boiller_state: BoillerState,
     button: PinDriver<'a, Gpio25, Input>,
     pub pump_config: PumpConfig,
     pub ble_device: &'a mut BLEDevice, // pub bluetooth: BLEClient,
     pub ble_services: HashMap<String, Arc<mutex::Mutex<BLEService>>>,
     pub ble_characteristics: HashMap<String, Arc<mutex::Mutex<BLECharacteristic>>>,
-    pub onboard_led:Arc<Mutex<PinDriver<'a, Gpio2, esp_idf_hal::gpio::Output>>> 
+    pub onboard_led: Arc<Mutex<PinDriver<'a, Gpio2, esp_idf_hal::gpio::Output>>>,
 }
 impl<'a> Board<'a> {
     pub fn init() -> Result<Board<'a>, Error> {
@@ -66,13 +73,24 @@ impl<'a> Board<'a> {
         let button_pin = p.pins.gpio25;
         let pump = p.pins.gpio17;
         let boiller_pin = p.pins.gpio18;
-        let three_way_valve = p.pins.gpio19;
+        let three_way_valve_pin = p.pins.gpio19;
         let temperature_sensor_one = p.pins.gpio20;
         let temperature_sensor_two = p.pins.gpio21;
-        let temperature_sensor_three = p.pins.gpio22;
+        // let temperature_sensor_three = p.pins.gpio22;
+
+        let mut temp_1 = Board::set_max6675(
+            p.pins.gpio15,
+            p.pins.gpio5,
+            p.pins.gpio4,
+            p.spi2,
+            p.pins.gpio22,
+        );
+
+        let read_temp = temp_1.read_celsius().unwrap();
+        println!("read temp_1: {:}", read_temp);
+
         let onboard_led = Arc::new(Mutex::new(PinDriver::output(p.pins.gpio2)?));
 
-        //
         let mut button = PinDriver::input(button_pin).unwrap();
         button.set_pull(Pull::Down).unwrap();
         let button_state = button.is_high();
@@ -93,6 +111,8 @@ impl<'a> Board<'a> {
         // Setup PSM with the zero-crossing pin and control pin
         setup_psm(zc_driver.unwrap(), PinDriver::output(d0).unwrap());
 
+        let three_way_valve = Arc::new(Mutex::new(PinDriver::output(three_way_valve_pin)?));
+
         Ok(Board {
             adc2,
             pressure_pin,
@@ -105,12 +125,12 @@ impl<'a> Board<'a> {
             three_way_valve,
             temperature_sensor_one,
             temperature_sensor_two,
-            temperature_sensor_three,
+            // temperature_sensor_three,
             pump_config,
             ble_device,
             ble_services,
             ble_characteristics,
-            onboard_led
+            onboard_led,
         })
     }
     pub fn get_button_state(&self) -> bool {
@@ -179,6 +199,40 @@ impl<'a> Board<'a> {
         // Configure Advertiser Data
         new_characteristic
     }
+    pub fn set_three_way_valve_on(&mut self) {
+        self.three_way_valve.lock().unwrap().set_high().unwrap();
+    }
+    pub fn set_three_way_valve_off(&mut self) {
+        self.three_way_valve.lock().unwrap().set_low().unwrap();
+    }
+
+    fn set_max6675(
+        so_pin: Gpio15,
+        cs_pin: Gpio5,
+        sck_pin: Gpio4,
+        spi: SPI2,
+        dummy_mosi:Gpio22,
+    ) -> Max6675<SpiDeviceDriver<'a, SpiDriver<'a>>, SpiError> {
+        println!("Starting SPI loopback test");
+        let config = Config::new().baudrate(Hertz(4_300_000)).data_mode(MODE_1);
+        let sck_output = unsafe { AnyOutputPin::new(sck_pin.pin()) };
+        let so_output = unsafe { AnyInputPin::new(so_pin.pin()) };
+        let dummy_mosi_output = unsafe { AnyOutputPin::new(dummy_mosi.pin()) };
+
+        let driver = SpiDriver::new::<SPI2>(
+            spi,
+            sck_output,
+            dummy_mosi,
+            Some(so_output),
+            &SpiDriverConfig::new(),
+        )
+        .unwrap();
+
+        let device = SpiDeviceDriver::new(driver, Some(cs_pin), &config).unwrap();
+
+        let max = Max6675::new(device).unwrap();
+        return max;
+    }
 }
 
 impl<'a> fmt::Debug for Board<'a> {
@@ -245,7 +299,6 @@ fn setup_ble_server(
                 .add_service_uuid(heartbeat_uuid),
         )
         .unwrap();
-
 
     ble_device
 }
