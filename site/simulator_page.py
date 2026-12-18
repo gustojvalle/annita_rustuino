@@ -52,6 +52,7 @@ BAR = """<div class="webbar">
   <a class="brand" href="/"><img src="/assets/icons/logo.svg" alt="">Annita Control</a>
   <span><a href="/docs/simulator/">How the simulator works</a> &middot; runs entirely in your browser: the
     firmware's control code, compiled to WebAssembly. Nothing is sent anywhere.</span>
+  <a href="https://buymeacoffee.com/gustojvallt" target="_blank" rel="noopener">&#9749; Buy me a coffee</a>
   <span class="app">As the app: <button class="btn" id="appStart">Start shot</button><button class="btn alt" id="appStop">Stop</button>
     <code id="appReply"></code></span>
 </div>

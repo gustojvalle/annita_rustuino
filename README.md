@@ -64,6 +64,11 @@ The pump driver, the pump model and the pressure and flow controllers follow
 
 Not affiliated with or endorsed by Lelit.
 
+## Support
+
+Annita Control is free and open source. If it's useful to you, you can
+[buy me a coffee](https://buymeacoffee.com/gustojvallt).
+
 ## License
 
 [MIT](LICENSE). The license's "as is" terms and the

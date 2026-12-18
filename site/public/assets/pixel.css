@@ -147,3 +147,11 @@ blockquote a, .warning a { color: var(--accent-3); }
 .footer .inner { max-width: 1200px; margin: 0 auto; padding: 22px; display: flex; gap: 16px; align-items: flex-start; }
 .footer img { width: 32px; height: 32px; flex: none; }
 .footer p { margin: 0 0 6px; }
+
+/* Buy me a coffee panel */
+.support { display: flex; align-items: center; gap: 20px; padding: 22px; }
+.support img { width: 64px; height: 64px; flex: none; image-rendering: pixelated; }
+.support h2 { margin: 0 0 6px; }
+.support p { margin: 0; color: var(--muted); }
+.support .btn { margin-left: auto; flex: none; white-space: nowrap; }
+@media (max-width: 700px) { .support { flex-direction: column; align-items: flex-start; } .support .btn { margin-left: 0; } }
