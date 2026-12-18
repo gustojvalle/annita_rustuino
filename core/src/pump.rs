@@ -63,9 +63,13 @@ pub fn get_pump_flow_per_click(pressure: &f32) -> f32 {
     if pressure == &0.0 {
         return FLOW_PER_CLICK_AT_ZERO_BAR * FPC_MULTIPLIER;
     }
-    let fpc = (PRESSURE_INEFFICIENCY_COEFFICIENT[5] / pressure
-        + PRESSURE_INEFFICIENCY_COEFFICIENT[6])
-        * (-pressure * pressure)
+    // Gaggiuino writes the first term as (c5 / p + c6) * (-p * p). That is
+    // -(c5 * p + c6 * p * p) for any p != 0, written here without the
+    // division: for a tiny p (e.g. pressure decaying towards 0) c5 / p
+    // overflows to infinity, and infinity * -0.0 is NaN, which then spreads
+    // into pump flow and the controller. Same values, no NaN.
+    let fpc = -(PRESSURE_INEFFICIENCY_COEFFICIENT[5] * pressure
+        + PRESSURE_INEFFICIENCY_COEFFICIENT[6] * pressure * pressure)
         + (FLOW_PER_CLICK_AT_ZERO_BAR - PRESSURE_INEFFICIENCY_COEFFICIENT[0])
         - (PRESSURE_INEFFICIENCY_COEFFICIENT[1]
             + (PRESSURE_INEFFICIENCY_COEFFICIENT[2]
@@ -166,6 +170,34 @@ mod tests {
         assert!(cps_high <= MAX_PUMP_CLICKS_PER_SECOND as f32, "CPS capped at max");
     }
 
+    /// The original Gaggiuino expression, to check the rewrite against.
+    fn gaggiuino_fpc(p: f32) -> f32 {
+        let c = PRESSURE_INEFFICIENCY_COEFFICIENT;
+        ((c[5] / p + c[6]) * (-p * p) + (FLOW_PER_CLICK_AT_ZERO_BAR - c[0])
+            - (c[1] + (c[2] - (c[3] - c[4] * p) * p) * p) * p)
+            * FPC_MULTIPLIER
+    }
+
+    #[test]
+    fn flow_per_click_matches_gaggiuino_formula() {
+        for i in 1..=150 {
+            let p = i as f32 * 0.1;
+            let ours = get_pump_flow_per_click(&p);
+            let theirs = gaggiuino_fpc(p);
+            assert!((ours - theirs).abs() <= 1e-5 * theirs.abs().max(1.0), "p={p}: {ours} vs {theirs}");
+        }
+    }
+
+    #[test]
+    fn flow_per_click_is_finite_near_zero_pressure() {
+        for p in [f32::from_bits(1), f32::MIN_POSITIVE, 1e-30, 1e-10, -1e-30] {
+            let fpc = get_pump_flow_per_click(&p);
+            assert!(fpc.is_finite(), "p={p:e} gave {fpc}");
+            assert!((fpc - get_pump_flow_per_click(&1e-6)).abs() < 1e-3);
+        }
+        assert!(gaggiuino_fpc(f32::from_bits(1)).is_nan(), "the original form does produce NaN here");
+    }
+
     #[test]
     fn test_get_pump_pct_zero_pressure() {
         // Create minimal test snapshot
@@ -180,6 +212,8 @@ mod tests {
             espresso_flow: 0.0,
             pressure_change_speed: 0.0,
             pump_flow: 0.0,
+            shot_state: Default::default(),
+            shot_time_s: None,
         };
 
         let pct = get_pump_pct(&0.0, &0.0, &snapshot);
@@ -200,6 +234,8 @@ mod tests {
             espresso_flow: 0.0,
             pressure_change_speed: 0.5,  // Rising
             pump_flow: 0.0,
+            shot_state: Default::default(),
+            shot_time_s: None,
         };
 
         let target = 9.0;  // Target 9 bar
@@ -226,6 +262,8 @@ mod tests {
             espresso_flow: 0.0,
             pressure_change_speed: 0.0,  // Stable
             pump_flow: 1.5,
+            shot_state: Default::default(),
+            shot_time_s: None,
         };
 
         let target = 9.0;
@@ -251,6 +289,8 @@ mod tests {
             espresso_flow: 0.0,
             pressure_change_speed: -0.3,  // Falling
             pump_flow: 1.5,
+            shot_state: Default::default(),
+            shot_time_s: None,
         };
 
         let target = 9.0;

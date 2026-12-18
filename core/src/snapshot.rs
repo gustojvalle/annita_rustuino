@@ -6,7 +6,7 @@ use std::{
 use anyhow::Result;
 use serde::Serialize;
 
-use crate::{io::MachineIo, pump::get_pump_flow};
+use crate::{io::MachineIo, pump::get_pump_flow, shot::ShotState};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Flow {
@@ -28,6 +28,11 @@ pub struct EspressoStateSnapshot {
     pub espresso_flow: f32,
     pub pressure_change_speed: f32,
     pub pump_flow: f32,
+    /// Idle, brewing, finished or aborted (set by the controller).
+    pub shot_state: ShotState,
+    /// Seconds since the shot started, while brewing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shot_time_s: Option<f32>,
 }
 
 impl fmt::Debug for EspressoStateSnapshot {
@@ -82,6 +87,8 @@ impl EspressoStateSnapshot {
             espresso_flow,
             pressure_change_speed,
             pump_flow: get_pump_flow(cps, &pressure),
+            shot_state: ShotState::Idle,
+            shot_time_s: None,
         })
     }
 }

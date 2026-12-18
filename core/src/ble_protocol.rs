@@ -11,9 +11,13 @@
 //! A message that fits in one write is a single chunk with both bits set
 //! (`0x03`). See docs/BLE_PROTOCOL.md for the full protocol.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use crate::{profile::Profile, shot::Controller};
+use crate::{
+    io::MachineIo,
+    profile::Profile,
+    shot::{Controller, ShotCommand, ShotState},
+};
 
 pub const CHUNK_FIRST: u8 = 0x01;
 pub const CHUNK_LAST: u8 = 0x02;
@@ -152,6 +156,49 @@ pub fn apply_profile_upload(
     }
 }
 
+/// Largest shot command accepted (`{"command":"start"}` is 19 bytes).
+pub const MAX_COMMAND_BYTES: usize = 128;
+
+/// Parse a write to `shot_control`: `{"command":"start"}` or `{"command":"stop"}`.
+pub fn parse_shot_command(bytes: &[u8]) -> Result<ShotCommand, String> {
+    #[derive(Deserialize)]
+    struct Message {
+        command: ShotCommand,
+    }
+    if bytes.len() > MAX_COMMAND_BYTES {
+        return Err(format!("command larger than {MAX_COMMAND_BYTES} bytes"));
+    }
+    serde_json::from_slice::<Message>(bytes)
+        .map(|m| m.command)
+        .map_err(|e| format!("not a shot command ({e}); send {{\"command\":\"start\"}} or {{\"command\":\"stop\"}}"))
+}
+
+/// Value of the `shot_control` characteristic, notified after every command.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ControlStatus {
+    pub ok: bool,
+    /// Shot state after the command.
+    pub state: ShotState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+impl ControlStatus {
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).unwrap_or_else(|_| r#"{"ok":false}"#.into())
+    }
+}
+
+/// Handle one write to `shot_control` and return the status to notify.
+/// Shared by the firmware and the simulator.
+pub fn apply_shot_command(controller: &mut Controller, io: &mut impl MachineIo, bytes: &[u8]) -> ControlStatus {
+    let result = parse_shot_command(bytes).and_then(|command| controller.command(command, io));
+    if let Err(e) = &result {
+        log::warn!("Shot command refused: {e}");
+    }
+    ControlStatus { ok: result.is_ok(), state: controller.state(), error: result.err() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,6 +310,36 @@ mod tests {
         let status = apply_profile_upload(&mut c, Ok(json), |_| Err("flash full".into()));
         assert!(status.ok);
         assert_eq!(status.error.as_deref(), Some("active, but not saved: flash full"));
+    }
+
+    #[test]
+    fn shot_commands_parse_and_report_state() {
+        use crate::shot::EspressoConfig;
+        assert_eq!(parse_shot_command(br#"{"command":"start"}"#), Ok(ShotCommand::Start));
+        assert_eq!(parse_shot_command(br#"{"command":"stop"}"#), Ok(ShotCommand::Stop));
+        assert!(parse_shot_command(br#"{"command":"explode"}"#).is_err());
+        assert!(parse_shot_command(b"start").is_err());
+        assert!(parse_shot_command(&[b' '; 200]).unwrap_err().contains("larger"));
+
+        struct Io;
+        impl MachineIo for Io {
+            fn read_pressure(&mut self) -> anyhow::Result<f32> { Ok(0.0) }
+            fn read_boiler_temp(&mut self) -> anyhow::Result<f32> { Ok(93.0) }
+            fn read_flow(&mut self) -> anyhow::Result<crate::snapshot::Flow> {
+                Ok(crate::snapshot::Flow { enter: 0.0, exit: 0.0 })
+            }
+            fn brew_switch(&mut self) -> bool { false }
+            fn set_pump_power(&mut self, _: u8) {}
+            fn set_valve(&mut self, _: bool) {}
+            fn pump_clicks_per_second(&mut self) -> i32 { 0 }
+        }
+        let mut c = Controller::new(EspressoConfig::default());
+        let status = apply_shot_command(&mut c, &mut Io, br#"{"command":"start"}"#);
+        assert_eq!(status.to_json(), r#"{"ok":true,"state":"brewing"}"#);
+        let status = apply_shot_command(&mut c, &mut Io, br#"{"command":"start"}"#);
+        assert_eq!(status.to_json(), r#"{"ok":false,"state":"brewing","error":"a shot is already running"}"#);
+        let status = apply_shot_command(&mut c, &mut Io, br#"{"command":"stop"}"#);
+        assert_eq!(status.to_json(), r#"{"ok":true,"state":"finished"}"#);
     }
 
     #[test]

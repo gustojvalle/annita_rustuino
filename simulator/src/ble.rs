@@ -23,7 +23,7 @@ pub struct CharacteristicInfo {
     pub notify: bool,
 }
 
-pub const CHARACTERISTICS: [CharacteristicInfo; 3] = [
+pub const CHARACTERISTICS: [CharacteristicInfo; 4] = [
     CharacteristicInfo {
         name: "snapshot_state",
         service: "02550882-1f94-4b1e-a448-e2f7691ac386",
@@ -36,6 +36,14 @@ pub const CHARACTERISTICS: [CharacteristicInfo; 3] = [
         name: "shot_profile",
         service: "497b30e0-c4be-4bca-8a38-cc74e84cd4ce",
         uuid: "e0caff18-2598-4bac-86f7-50b06c3478a6",
+        read: true,
+        write: true,
+        notify: true,
+    },
+    CharacteristicInfo {
+        name: "shot_control",
+        service: "497b30e0-c4be-4bca-8a38-cc74e84cd4ce",
+        uuid: "c43b872a-86ad-49c4-b0e1-f13b0a5e77a5",
         read: true,
         write: true,
         notify: true,

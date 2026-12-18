@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use annita_core::ble_protocol::{apply_profile_upload, ChunkAssembler, ProfileStatus};
+use annita_core::ble_protocol::{apply_profile_upload, apply_shot_command, ChunkAssembler, ProfileStatus};
 use annita_core::profile::PhaseKind;
 use annita_core::shot::{Controller, EspressoConfig, TICK_PERIOD};
 use serde::Serialize;
@@ -57,6 +57,8 @@ pub struct World {
     pub profile_assembler: ChunkAssembler,
     /// Reassembled profile uploads, handled on the next tick like the firmware does.
     pub profile_inbox: VecDeque<Result<Vec<u8>, String>>,
+    /// Start/stop writes from the app, handled on the next tick like the firmware does.
+    pub command_inbox: VecDeque<Vec<u8>>,
 }
 
 impl World {
@@ -66,6 +68,14 @@ impl World {
             // The simulator keeps profiles in memory; "saving" always succeeds.
             let status = apply_profile_upload(&mut self.controller, upload, |_| Ok(()));
             self.ble.notify("shot_profile", status.to_json());
+        }
+    }
+
+    /// Same as the firmware's main loop: apply start/stop, notify the result.
+    fn handle_shot_commands(&mut self) {
+        while let Some(bytes) = self.command_inbox.pop_front() {
+            let status = apply_shot_command(&mut self.controller, &mut self.machine, &bytes);
+            self.ble.notify("shot_control", status.to_json());
         }
     }
 }
@@ -139,6 +149,7 @@ fn run_simulation(world: Shared) {
             };
             if step % steps_per_tick == 0 {
                 w.handle_profile_uploads();
+                w.handle_shot_commands();
                 let World { machine, controller, .. } = &mut *w;
                 let published = controller.tick(machine);
                 if let Some(snapshot) = published {
@@ -193,6 +204,7 @@ fn main() -> anyhow::Result<()> {
     ble.set_value("shot_profile", ProfileStatus::ok(&controller.config.profile.name).to_json());
     ble.set_value("machine_configuration", machine_configuration_json(&machine));
     ble.set_value("snapshot_state", b"initializing snapshot no measures yet".to_vec());
+    ble.set_value("shot_control", br#"{"ok":true,"state":"idle"}"#.to_vec());
 
     let world: Shared = Arc::new(Mutex::new(World {
         machine,
@@ -205,6 +217,7 @@ fn main() -> anyhow::Result<()> {
         ble,
         profile_assembler: ChunkAssembler::new(),
         profile_inbox: VecDeque::new(),
+        command_inbox: VecDeque::new(),
     }));
 
     let sim_world = world.clone();

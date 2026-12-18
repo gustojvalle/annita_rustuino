@@ -1,4 +1,4 @@
-use annita_core::ble_protocol::{apply_profile_upload, ChunkAssembler, ProfileStatus};
+use annita_core::ble_protocol::{apply_profile_upload, apply_shot_command, ChunkAssembler, ProfileStatus};
 use annita_core::shot::{Controller, EspressoConfig, TICK_PERIOD};
 use anyhow::Result;
 use esp32_nimble::{uuid128, NimbleProperties};
@@ -21,6 +21,11 @@ use std::time::Duration;
 type ProfileInbox = Arc<Mutex<VecDeque<Result<Vec<u8>, String>>>>;
 /// Uploads waiting beyond this are dropped (the app gets no status for them).
 const MAX_PENDING_UPLOADS: usize = 4;
+/// Start/stop writes from the BLE thread, handled by the main loop before the
+/// next control tick (at most 250 ms later).
+type CommandInbox = Arc<Mutex<VecDeque<Vec<u8>>>>;
+/// Past this the oldest command is dropped, so the latest (e.g. a stop) wins.
+const MAX_PENDING_COMMANDS: usize = 8;
 
 #[derive(Deserialize)]
 struct Res {
@@ -32,6 +37,7 @@ fn init_bluetooth(
     onboard_led: &mut Arc<Mutex<PinDriver<'static, Gpio2, esp_idf_hal::gpio::Output>>>,
     profile_inbox: ProfileInbox,
     initial_profile_status: &str,
+    command_inbox: CommandInbox,
 ) {
     let snapshot_service =
         board.set_ble_service(uuid128!("02550882-1f94-4b1e-a448-e2f7691ac386"), "snapshot");
@@ -76,6 +82,27 @@ fn init_bluetooth(
         } else {
             log::warn!("Dropping profile upload: too many pending");
         }
+    });
+
+    // Start/stop from the app: {"command":"start"} / {"command":"stop"}; the
+    // value is a ControlStatus JSON, notified after every command.
+    let control_characteristic = board.set_ble_characteristic(
+        config_service.clone(),
+        uuid128!("c43b872a-86ad-49c4-b0e1-f13b0a5e77a5"),
+        "shot_control",
+        NimbleProperties::READ | NimbleProperties::NOTIFY | NimbleProperties::WRITE,
+        br#"{"ok":true,"state":"idle"}"#,
+    );
+    control_characteristic.lock().on_write(move |args| {
+        let mut inbox = match command_inbox.lock() {
+            Ok(q) => q,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if inbox.len() >= MAX_PENDING_COMMANDS {
+            log::warn!("Dropping the oldest pending shot command");
+            inbox.pop_front();
+        }
+        inbox.push_back(args.recv_data().to_vec());
     });
     let machine_config_publisher = board.set_ble_characteristic(
         config_service,
@@ -166,6 +193,7 @@ fn main() -> Result<()> {
     let mut controller = Controller::new(espresso_config);
 
     let profile_inbox: ProfileInbox = Arc::new(Mutex::new(VecDeque::new()));
+    let command_inbox: CommandInbox = Arc::new(Mutex::new(VecDeque::new()));
     let initial_status = ProfileStatus::ok(&controller.config.profile.name).to_json();
     let mut onboard_led = board.onboard_led.clone();
     init_bluetooth(
@@ -173,6 +201,7 @@ fn main() -> Result<()> {
         &mut onboard_led,
         profile_inbox.clone(),
         &initial_status,
+        command_inbox.clone(),
     );
 
     if let Some(config_char) = board.ble_characteristics.get("machine_configuration") {
@@ -188,6 +217,7 @@ fn main() -> Result<()> {
 
     loop {
         handle_profile_uploads(&profile_inbox, &mut controller, store.as_mut(), &board);
+        handle_shot_commands(&command_inbox, &mut controller, &mut board);
         if let Some(snapshot) = controller.tick(&mut BoardIo(&mut board)) {
             board.publish_snapshot(&snapshot);
         }
@@ -217,6 +247,23 @@ fn handle_profile_uploads(
                 c.lock().set_value(status.to_json().as_bytes()).notify();
             }
             None => log::error!("shot_profile characteristic not registered"),
+        }
+    }
+}
+
+/// Apply start/stop commands from the app and notify the result.
+fn handle_shot_commands(inbox: &CommandInbox, controller: &mut Controller, board: &mut Board) {
+    let commands: Vec<_> = match inbox.lock() {
+        Ok(mut q) => q.drain(..).collect(),
+        Err(poisoned) => poisoned.into_inner().drain(..).collect(),
+    };
+    for bytes in commands {
+        let status = apply_shot_command(controller, &mut BoardIo(board), &bytes);
+        match board.ble_characteristics.get("shot_control") {
+            Some(c) => {
+                c.lock().set_value(status.to_json().as_bytes()).notify();
+            }
+            None => log::error!("shot_control characteristic not registered"),
         }
     }
 }

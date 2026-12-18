@@ -7,6 +7,7 @@ the characteristics below. All payloads are UTF-8 JSON.
 |---|---|---|---|---|
 | `02550882-1f94-4b1e-a448-e2f7691ac386` | `799f64c7-362b-44b9-9413-2d2ee8e5a784` | `snapshot_state` | read, notify | Snapshot |
 | `497b30e0-c4be-4bca-8a38-cc74e84cd4ce` | `e0caff18-2598-4bac-86f7-50b06c3478a6` | `shot_profile` | write, read, notify | write: profile in chunks; read/notify: ProfileStatus |
+| `497b30e0-c4be-4bca-8a38-cc74e84cd4ce` | `c43b872a-86ad-49c4-b0e1-f13b0a5e77a5` | `shot_control` | write, read, notify | write: `{"command":"start"}` or `{"command":"stop"}`; read/notify: ControlStatus |
 | `497b30e0-c4be-4bca-8a38-cc74e84cd4ce` | `35124b97-6292-4c46-ae49-21171df21527` | `machine_configuration` | read, write, notify | read: machine config; write: `{"led": bool}` switches the onboard LED |
 
 ## Snapshot (`snapshot_state`)
@@ -20,9 +21,15 @@ Notified every 250 ms while brewing and every second while idle.
   "time": { "secs_since_epoch": 1766050000, "nanos_since_epoch": 0 },
   "elapsed_time_from_last_read": { "secs": 0, "nanos": 250000000 },
   "measured_flow": { "enter": 0.0, "exit": 0.0 },
-  "espresso_flow": 0.0, "pressure_change_speed": 0.1, "pump_flow": 1.6
+  "espresso_flow": 0.0, "pressure_change_speed": 0.1, "pump_flow": 1.6,
+  "shot_state": "brewing", "shot_time_s": 12.5
 }
 ```
+
+`shot_state` is `idle`, `brewing`, `finished` (profile done or stopped; waiting
+for the brew switch to be off) or `aborted` (a sensor failed mid-shot; also
+waits for the switch). `shot_time_s` is only present while brewing. A reading
+that is NaN (e.g. a failed sensor) is sent as `null`.
 
 `estimated_weight` (g) is integrated from the exit flow sensor since the shot
 started. Until the flow sensors are wired it stays 0 on the real machine.
@@ -58,6 +65,32 @@ a **ProfileStatus**:
 
 `active` is always the profile the next shot will run. Reading the
 characteristic returns the latest status.
+
+## Starting and stopping a shot (`shot_control`)
+
+Write `{"command":"start"}` or `{"command":"stop"}` (one write, with
+response). The machine applies it before its next control tick (within
+250 ms) and notifies a **ControlStatus**:
+
+```json
+{"ok": true, "state": "brewing"}
+{"ok": false, "state": "brewing", "error": "a shot is already running"}
+{"ok": false, "state": "finished", "error": "the brew switch is still on: turn it off before starting from the app"}
+```
+
+The app and the brew switch work together:
+
+| Situation | Result |
+|---|---|
+| Idle, app **start** | shot runs with the active profile; the switch can stay off |
+| Shot started by the switch, app **stop** | stops; waits for the switch to be turned off before another shot |
+| Shot started by the app, switch moved either way | stops (the hand on the machine wins) |
+| Shot started by the app, app **stop** | stops; ready again at once |
+| App **start** while brewing, or while the switch is still on after a shot | refused, with the reason |
+| App **stop** when nothing is brewing | `ok`, nothing happens |
+
+Every stop (and the profile ending) switches the pump off and releases the
+three-way valve, venting the group.
 
 ## Profile JSON
 

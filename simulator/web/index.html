@@ -19,9 +19,9 @@
   header .sub { color: var(--muted); font-size: 12px; }
   .chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
     background: var(--panel-2); color: var(--muted); }
-  .chip.Brewing { background: #2f4a37; color: var(--green); }
-  .chip.Aborted { background: #4d2622; color: var(--red); }
-  .chip.Finished { background: #2b3a4d; color: var(--blue); }
+  .chip.brewing { background: #2f4a37; color: var(--green); }
+  .chip.aborted { background: #4d2622; color: var(--red); }
+  .chip.finished { background: #2b3a4d; color: var(--blue); }
   .phase-now { color: var(--muted); font-size: 13px; }
   select, textarea { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
     border-radius: 7px; padding: 7px 9px; font: inherit; }
@@ -317,7 +317,7 @@ function setToggle(el, on) { if (document.activeElement !== el) el.checked = on;
 
 function render(s) {
   const p = s.physics, c = s.controller, inp = s.inputs;
-  $('state').textContent = c.state; $('state').className = 'chip ' + c.state;
+  $('state').textContent = c.state[0].toUpperCase() + c.state.slice(1); $('state').className = 'chip ' + c.state;
   $('timer').textContent = (c.shot_time ?? 0).toFixed(1) + ' s';
   $('brewBtn').textContent = 'Brew switch: ' + (inp.brew_switch ? 'ON' : 'OFF');
   $('brewBtn').classList.toggle('on', inp.brew_switch);

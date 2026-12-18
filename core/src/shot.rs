@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     io::MachineIo,
@@ -75,16 +75,36 @@ impl Default for EspressoConfig {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ShotState {
+    #[default]
     Idle,
     Brewing,
     /// A sensor failed mid-shot. Pump and valve are off; waits for the brew
     /// switch to be turned off before another shot can start.
     Aborted,
-    /// The profile finished. Pump and valve are off; waits for the brew
-    /// switch to be turned off.
+    /// The profile finished, or the shot was stopped from the app. Pump and
+    /// valve are off; waits for the brew switch to be turned off.
     Finished,
+}
+
+/// Start/stop requests from the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShotCommand {
+    Start,
+    Stop,
+}
+
+/// What started the running shot; decides what the brew switch does to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShotSource {
+    /// Brew switch on: the shot runs while the switch stays on.
+    Switch,
+    /// App "start": the switch isn't holding it, but moving the switch
+    /// either way stops it (the hand on the machine wins).
+    App,
 }
 
 pub struct Controller {
@@ -100,6 +120,12 @@ pub struct Controller {
     weight: f32,
     /// Water pumped this shot, ml.
     water_pumped: f32,
+    source: ShotSource,
+    /// Brew switch at the last tick, to see it move during an app shot.
+    last_switch: Option<bool>,
+    /// The state changed outside a brewing tick: publish on the next tick
+    /// even when idle, so the app sees it at once.
+    publish_now: bool,
 }
 
 impl Controller {
@@ -115,6 +141,41 @@ impl Controller {
             setpoint: None,
             weight: 0.0,
             water_pumped: 0.0,
+            source: ShotSource::Switch,
+            last_switch: None,
+            publish_now: false,
+        }
+    }
+
+    /// A start/stop request from the app. `Ok` means it was done (stopping
+    /// when nothing runs is fine); `Err` says why not.
+    pub fn command(&mut self, command: ShotCommand, io: &mut impl MachineIo) -> Result<(), String> {
+        match command {
+            ShotCommand::Start => {
+                if matches!(self.state, ShotState::Finished | ShotState::Aborted) && !io.brew_switch() {
+                    // The tick would make this Idle anyway; don't make the app wait for it.
+                    self.state = ShotState::Idle;
+                }
+                match self.state {
+                    ShotState::Idle => {
+                        log::info!("Shot started from the app");
+                        self.last_switch = Some(io.brew_switch());
+                        self.start(io, ShotSource::App);
+                        Ok(())
+                    }
+                    ShotState::Brewing => Err("a shot is already running".into()),
+                    ShotState::Finished | ShotState::Aborted => {
+                        Err("the brew switch is still on: turn it off before starting from the app".into())
+                    }
+                }
+            }
+            ShotCommand::Stop => {
+                if self.state == ShotState::Brewing {
+                    log::info!("Shot stopped from the app");
+                    self.stop(io, ShotState::Finished);
+                }
+                Ok(())
+            }
         }
     }
 
@@ -180,24 +241,31 @@ impl Controller {
     /// Run one control step. Returns a snapshot to publish, if any.
     pub fn tick(&mut self, io: &mut impl MachineIo) -> Option<EspressoStateSnapshot> {
         let switch_on = io.brew_switch();
+        let switch_moved = self.last_switch.is_some_and(|last| last != switch_on);
+        self.last_switch = Some(switch_on);
         match self.state {
             ShotState::Idle => {
                 if switch_on && self.config.initialisation_type == InitialisationType::AnalogButton {
-                    self.start(io);
+                    self.start(io, ShotSource::Switch);
                     self.brew_step(io)
                 } else {
                     self.idle_step(io)
                 }
             }
-            ShotState::Brewing => {
-                if switch_on {
-                    self.brew_step(io)
-                } else {
+            ShotState::Brewing => match self.source {
+                ShotSource::Switch if !switch_on => {
                     log::info!("Espresso finished");
                     self.stop(io, ShotState::Idle);
                     self.idle_step(io)
                 }
-            }
+                ShotSource::App if switch_moved => {
+                    log::info!("Brew switch moved: stopping the shot started from the app");
+                    let next = if switch_on { ShotState::Finished } else { ShotState::Idle };
+                    self.stop(io, next);
+                    self.idle_step(io)
+                }
+                _ => self.brew_step(io),
+            },
             ShotState::Aborted | ShotState::Finished => {
                 if !switch_on {
                     self.state = ShotState::Idle;
@@ -207,7 +275,8 @@ impl Controller {
         }
     }
 
-    fn start(&mut self, io: &mut impl MachineIo) {
+    fn start(&mut self, io: &mut impl MachineIo, source: ShotSource) {
+        self.source = source;
         log::info!("Starting espresso with profile '{}'", self.config.profile.name);
         self.history.clear();
         self.runner = Some(ProfileRunner::new(self.config.profile.clone()));
@@ -223,6 +292,7 @@ impl Controller {
         self.set_pump(io, 0);
         io.set_valve(false);
         self.state = next;
+        self.publish_now = true;
     }
 
     fn set_pump(&mut self, io: &mut impl MachineIo, power: u8) {
@@ -275,6 +345,9 @@ impl Controller {
             }
         }
 
+        snapshot.shot_state = self.state;
+        snapshot.shot_time_s = Some(t);
+        self.publish_now = false;
         self.history.push(snapshot.clone());
         if self.history.len() > MAX_SNAPSHOTS {
             let excess = self.history.len() - MAX_SNAPSHOTS;
@@ -285,11 +358,15 @@ impl Controller {
 
     fn idle_step(&mut self, io: &mut impl MachineIo) -> Option<EspressoStateSnapshot> {
         self.idle_ticks = self.idle_ticks.wrapping_add(1);
-        if self.idle_ticks % IDLE_PUBLISH_EVERY != 0 {
+        if self.idle_ticks % IDLE_PUBLISH_EVERY != 0 && !self.publish_now {
             return None;
         }
+        self.publish_now = false;
         match EspressoStateSnapshot::read(io, None) {
-            Ok(s) => Some(s),
+            Ok(mut s) => {
+                s.shot_state = self.state;
+                Some(s)
+            }
             Err(e) => {
                 log::warn!("Failed to read idle snapshot: {:?}", e);
                 None
@@ -405,6 +482,102 @@ mod tests {
         io.switch = false;
         c.tick(&mut io);
         assert_eq!(c.state(), ShotState::Idle);
+    }
+
+    #[test]
+    fn app_start_runs_with_the_switch_off_and_app_stop_ends_it() {
+        let mut io = FakeIo::default();
+        let mut c = Controller::new(EspressoConfig::default());
+        c.tick(&mut io);
+        c.command(ShotCommand::Start, &mut io).unwrap();
+        assert_eq!(c.state(), ShotState::Brewing);
+        assert!(io.valve);
+        for _ in 0..3 {
+            let s = c.tick(&mut io).expect("brewing publishes every tick");
+            assert_eq!(s.shot_state, ShotState::Brewing);
+            assert!(s.shot_time_s.is_some());
+        }
+        assert!(io.pump > 0, "switch off does not stop an app shot");
+
+        c.command(ShotCommand::Stop, &mut io).unwrap();
+        assert_eq!(c.state(), ShotState::Finished);
+        assert_eq!(io.pump, 0);
+        assert!(!io.valve, "valve released: the group vents");
+        let s = c.tick(&mut io).expect("state change is published at once");
+        assert_eq!(s.shot_state, ShotState::Idle, "switch is off, so ready again");
+    }
+
+    #[test]
+    fn moving_the_switch_stops_an_app_shot() {
+        let mut io = FakeIo::default();
+        let mut c = Controller::new(EspressoConfig::default());
+        c.command(ShotCommand::Start, &mut io).unwrap();
+        c.tick(&mut io);
+        io.switch = true; // someone flips the switch on the machine
+        c.tick(&mut io);
+        assert_eq!(c.state(), ShotState::Finished, "stopped, waits for the switch to go off");
+        assert_eq!(io.pump, 0);
+        assert!(!io.valve);
+        c.tick(&mut io);
+        assert_eq!(c.state(), ShotState::Finished, "no restart while the switch is on");
+        io.switch = false;
+        c.tick(&mut io);
+        assert_eq!(c.state(), ShotState::Idle);
+    }
+
+    #[test]
+    fn app_stop_ends_a_switch_shot_until_the_switch_goes_off() {
+        let mut io = FakeIo { switch: true, ..Default::default() };
+        let mut c = Controller::new(EspressoConfig::default());
+        c.tick(&mut io);
+        assert_eq!(c.state(), ShotState::Brewing);
+        c.command(ShotCommand::Stop, &mut io).unwrap();
+        assert_eq!(c.state(), ShotState::Finished);
+        assert!(!io.valve);
+        c.tick(&mut io);
+        assert_eq!(c.state(), ShotState::Finished, "switch still on: no restart");
+        assert!(c.command(ShotCommand::Start, &mut io).is_err(), "app can't start while the switch is on");
+        io.switch = false;
+        c.tick(&mut io);
+        io.switch = true;
+        c.tick(&mut io);
+        assert_eq!(c.state(), ShotState::Brewing, "the switch works normally again");
+    }
+
+    #[test]
+    fn app_start_while_brewing_is_refused_and_stop_when_idle_is_fine() {
+        let mut io = FakeIo { switch: true, ..Default::default() };
+        let mut c = Controller::new(EspressoConfig::default());
+        c.tick(&mut io);
+        assert_eq!(c.command(ShotCommand::Start, &mut io).unwrap_err(), "a shot is already running");
+        let mut idle = Controller::new(EspressoConfig::default());
+        let mut io = FakeIo::default();
+        assert!(idle.command(ShotCommand::Stop, &mut io).is_ok());
+        assert_eq!(idle.state(), ShotState::Idle);
+    }
+
+    #[test]
+    fn app_can_start_again_right_after_a_finished_app_shot() {
+        let mut io = FakeIo::default();
+        let mut c = Controller::new(EspressoConfig::default());
+        c.command(ShotCommand::Start, &mut io).unwrap();
+        c.command(ShotCommand::Stop, &mut io).unwrap();
+        assert_eq!(c.state(), ShotState::Finished);
+        // No tick in between: the switch is off, so this is allowed.
+        c.command(ShotCommand::Start, &mut io).unwrap();
+        assert_eq!(c.state(), ShotState::Brewing);
+    }
+
+    #[test]
+    fn sensor_failure_aborts_an_app_shot() {
+        let mut io = FakeIo::default();
+        let mut c = Controller::new(EspressoConfig::default());
+        c.command(ShotCommand::Start, &mut io).unwrap();
+        io.temp_fails = true;
+        c.tick(&mut io);
+        assert_eq!(c.state(), ShotState::Aborted);
+        assert_eq!(io.pump, 0);
+        assert!(!io.valve);
     }
 
     #[test]

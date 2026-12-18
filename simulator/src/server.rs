@@ -169,6 +169,12 @@ fn ble_write(world: &Shared, info: &CharacteristicInfo, body: &[u8]) {
             };
             w.profile_inbox.push_back(message);
         }
+        "shot_control" => {
+            if w.command_inbox.len() >= 8 {
+                w.command_inbox.pop_front(); // the latest command (e.g. a stop) wins
+            }
+            w.command_inbox.push_back(body.to_vec());
+        }
         "machine_configuration" => {
             // Firmware: {"led": bool} switches the onboard LED (which the
             // simulator doesn't draw). Other fields (e.g. "temperature") are
