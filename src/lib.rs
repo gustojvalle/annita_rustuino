@@ -3,6 +3,7 @@
 // hardware-independent `annita-core` crate in ./core.
 
 pub mod board_io;
+pub mod storage;
 
 pub mod sensors {
     pub mod flow;
