@@ -9,14 +9,16 @@ pub fn ble_server(ble_device: &mut BLEDevice) -> anyhow::Result<&'static mut BLE
 
     let server = ble_device.get_server();
     server.on_connect(|server, desc| {
-
-        server
-            .update_conn_params(desc.conn_handle(), 24, 48, 0, 60)
-            .unwrap();
+        if let Err(e) = server.update_conn_params(desc.conn_handle(), 24, 48, 0, 60) {
+            ::log::error!("Failed to update conn params: {:?}", e);
+        }
 
         if server.connected_count() < (esp_idf_svc::sys::CONFIG_BT_NIMBLE_MAX_CONNECTIONS as _) {
             ::log::info!("Multi-connect support: start advertising");
-            ble_advertising.lock().start().unwrap();
+            let mut adv = ble_advertising.lock();
+            if let Err(e) = adv.start() {
+                ::log::error!("Failed to start advertising: {:?}", e);
+            }
         }
     });
 

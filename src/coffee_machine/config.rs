@@ -27,7 +27,7 @@ pub struct MachineSnapshot {
 impl MachineSnapshot {
     fn get_machine_snapshot(board: &mut Board) -> Result<MachineSnapshot> {
         Ok(MachineSnapshot {
-            boiler_temp: read_temperature()?,
+            boiler_temp: read_temperature(board)?,
             // TODO set the pump_state reading,
             pump_state: 0.0,
             // TODO set the  valve state reading,

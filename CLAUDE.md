@@ -32,8 +32,9 @@ Heavily inspired by **Gaggiuino** (https://gaggiuino.github.io/#/) — similar a
 | `src/actuators/` | Pump, boiler, three-way valve, PSM (zero-crossing) |
 | `src/functional/` | Espresso shot logic, state snapshots, pressure profiles |
 | `src/connectivity/bt.rs` | BLE GATT server setup |
-| `CODE_ANALYSIS.md` | Detailed code review with 20 identified issues |
-| `GAMEPLAN.md` | 15-task roadmap organized into 4 phases |
+| `docs/CODE_ANALYSIS.md` | Detailed code review with 20 identified issues |
+| `docs/GAMEPLAN.md` | 15-task roadmap organized into 4 phases |
+| `docs/INDEX.md` | Documentation index and organization guide |
 
 ---
 
@@ -68,7 +69,7 @@ ESPRESSO_CONFIG → Shot profile config
 11. No config persistence
 12. Button state tracking inconsistent
 
-**Full details**: See `CODE_ANALYSIS.md`
+**Full details**: See `docs/CODE_ANALYSIS.md`
 
 ---
 
@@ -99,7 +100,7 @@ ESPRESSO_CONFIG → Shot profile config
 ### Phase 4: Validation (8-12h)
 - [ ] #15: Stress testing (blocked by all)
 
-**Full details**: See `GAMEPLAN.md`
+**Full details**: See `docs/GAMEPLAN.md`
 
 ---
 

@@ -120,8 +120,20 @@ fn init_bluetooth(
     let onboard_led_clone = onboard_led.clone();
     let three_way_valve_clone = three_way_valve.clone();
     machine_config_publisher.lock().on_write(move |val| {
-        let mut onboard_led = onboard_led_clone.lock().unwrap();
-        let mut three_way_valve = three_way_valve_clone.lock().unwrap();
+        let mut onboard_led = match onboard_led_clone.lock() {
+            Ok(led) => led,
+            Err(e) => {
+                log::error!("Failed to lock onboard_led: {:?}", e);
+                return;
+            }
+        };
+        let mut three_way_valve = match three_way_valve_clone.lock() {
+            Ok(valve) => valve,
+            Err(e) => {
+                log::error!("Failed to lock three_way_valve: {:?}", e);
+                return;
+            }
+        };
         log::info!(
             "Configuration recv_data: {:?}, current_data: {:?}",
             std::str::from_utf8(&mut val.recv_data()),
@@ -132,20 +144,19 @@ fn init_bluetooth(
         let json: Result<Res, serde_json::Error> = serde_json::from_slice(val.recv_data());
         match json {
             Ok(parsed_data) => {
-                if parsed_data.led.is_none() {
-                    return;
-                }
-                let led_level = if parsed_data.led.unwrap() {
-                    esp_idf_hal::gpio::Level::Low
-                } else {
-                    esp_idf_hal::gpio::Level::High
-                };
+                if let Some(led_enabled) = parsed_data.led {
+                    let led_level = if led_enabled {
+                        esp_idf_hal::gpio::Level::Low
+                    } else {
+                        esp_idf_hal::gpio::Level::High
+                    };
 
-                if let Err(e) = onboard_led.set_level(led_level) {
-                    log::error!("Failed to set LED level: {:?}", e);
-                }
-                if let Err(e) = three_way_valve.set_level(led_level) {
-                    log::error!("Failed to set three way valve level: {:?}", e);
+                    if let Err(e) = onboard_led.set_level(led_level) {
+                        log::error!("Failed to set LED level: {:?}", e);
+                    }
+                    if let Err(e) = three_way_valve.set_level(led_level) {
+                        log::error!("Failed to set three way valve level: {:?}", e);
+                    }
                 }
             }
             Err(e) => {
@@ -202,34 +213,59 @@ fn main() -> Result<()> {
 
     // let sysloop_clone = sysloop.clone(); // Clone the event loop
 
-    let board_clone_main = BOARD.get().expect("BOARD not initialized").clone();
+    let board_clone_main = match BOARD.get() {
+        Some(b) => b.clone(),
+        None => {
+            log::error!("BOARD not initialized");
+            return Err(anyhow::anyhow!("BOARD not initialized"));
+        }
+    };
 
     functional::espresso::init_espresso_config();
     log::info!("Connected, starting loop");
 
-    let mut board_main = board_clone_main.lock().unwrap();
+    let mut board_main = match board_clone_main.lock() {
+        Ok(b) => b,
+        Err(e) => {
+            log::error!("Failed to lock BOARD: {:?}", e);
+            return Err(anyhow::anyhow!("Failed to lock BOARD: {:?}", e));
+        }
+    };
 
     init_machine_config(&mut board_main);
-    let machine_config = MACHINE_CONFIG
-        .get()
-        .expect("MACHINE_CONFIG not initialized")
-        .clone();
+    let machine_config = match MACHINE_CONFIG.get() {
+        Some(m) => m.clone(),
+        None => {
+            log::error!("MACHINE_CONFIG not initialized");
+            return Err(anyhow::anyhow!("MACHINE_CONFIG not initialized"));
+        }
+    };
 
-    //initializing maching configuration.
-    let machine_lock = machine_config.lock().unwrap();
-    let machine_config_string = serde_json::to_string(&*machine_lock).unwrap();
+    let machine_lock = match machine_config.lock() {
+        Ok(m) => m,
+        Err(e) => {
+            log::error!("Failed to lock MACHINE_CONFIG: {:?}", e);
+            return Err(anyhow::anyhow!("Failed to lock MACHINE_CONFIG"));
+        }
+    };
+    let machine_config_string = match serde_json::to_string(&*machine_lock) {
+        Ok(s) => s,
+        Err(e) => {
+            log::error!("Failed to serialize machine config: {:?}", e);
+            return Err(anyhow::anyhow!("Failed to serialize machine config"));
+        }
+    };
     let mut onboard_led = board_main.onboard_led.clone();
     let mut three_way_valve = board_main.three_way_valve.clone();
 
     init_bluetooth(&mut board_main, &mut onboard_led, &mut three_way_valve);
 
-    board_main
-        .ble_characteristics
-        .get("machine_configuration")
-        .unwrap()
-        .lock()
-        .set_value(machine_config_string.as_bytes())
-        .notify();
+    if let Some(config_char) = board_main.ble_characteristics.get("machine_configuration") {
+        let mut char_handle = config_char.lock();
+        char_handle.set_value(machine_config_string.as_bytes()).notify();
+    } else {
+        log::error!("machine_configuration characteristic not found");
+    }
 
     // Main loop
     log::info!("Connected, starting loop");

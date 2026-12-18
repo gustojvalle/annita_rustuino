@@ -59,6 +59,7 @@ pub struct Board<'a> {
     pub ble_services: HashMap<String, Arc<mutex::Mutex<BLEService>>>,
     pub ble_characteristics: HashMap<String, Arc<mutex::Mutex<BLECharacteristic>>>,
     pub onboard_led: Arc<Mutex<PinDriver<'a, Gpio2, esp_idf_hal::gpio::Output>>>,
+    pub max6675: Max6675<SpiDeviceDriver<'a, SpiDriver<'a>>, SpiError>,
 }
 impl<'a> Board<'a> {
     pub fn init() -> Result<Board<'a>, Error> {
@@ -78,7 +79,7 @@ impl<'a> Board<'a> {
         let temperature_sensor_two = p.pins.gpio21;
         // let temperature_sensor_three = p.pins.gpio22;
 
-        let mut temp_1 = Board::set_max6675(
+        let mut max6675_sensor = Board::set_max6675(
             p.pins.gpio15,
             p.pins.gpio5,
             p.pins.gpio4,
@@ -86,12 +87,21 @@ impl<'a> Board<'a> {
             p.pins.gpio22,
         );
 
-        let read_temp = temp_1.read_celsius().unwrap();
-        println!("read temp_1: {:}", read_temp);
+        match max6675_sensor.read_celsius() {
+            Ok(temp) => {
+                println!("read temp_1: {:}", temp);
+            }
+            Err(e) => {
+                log::warn!("Failed to read temp_1 during init: {:?}", e);
+            }
+        }
 
         let onboard_led = Arc::new(Mutex::new(PinDriver::output(p.pins.gpio2)?));
 
-        let mut button = PinDriver::input(button_pin).unwrap();
+        let mut button = PinDriver::input(button_pin).map_err(|e| {
+            log::error!("Failed to init button pin: {:?}", e);
+            e
+        })?;
         button.set_pull(Pull::Down).unwrap();
         let button_state = button.is_high();
         let mut boiller = PinDriver::output(boiller_pin).unwrap();
@@ -131,6 +141,7 @@ impl<'a> Board<'a> {
             ble_services,
             ble_characteristics,
             onboard_led,
+            max6675: max6675_sensor,
         })
     }
     pub fn get_button_state(&self) -> bool {

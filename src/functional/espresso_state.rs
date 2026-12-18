@@ -70,7 +70,7 @@ impl EspressoStateSnapshot {
         };
         let espresso_snapshot = EspressoStateSnapshot {
             pressure: pressure,
-            boiler_temp: temperature::read_temperature()?,
+            boiler_temp: temperature::read_temperature(board)?,
             estimated_espresso_flow: 0.0,
             estimated_weight: 0.0,
             measured_flow: flow::Flow {
@@ -79,7 +79,7 @@ impl EspressoStateSnapshot {
             },
             time: current_time,
             elapsed_time_from_last_read: elapsed_time,
-            espresso_flow: calculate_espresso_flow()?,
+            espresso_flow: calculate_espresso_flow(board)?,
             // TODO calculate pressure change speed
             pressure_change_speed,
             pump_flow: get_pump_flow(cps, &pressure),
@@ -135,4 +135,73 @@ fn calculate_presssure_change_speed(current_pressure: f32, elapsed_time: Duratio
 
 fn calculated_weight() {
     // TODO calculate the weight with the flow in and flow out.
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn test_calculate_pressure_change_speed_rising() {
+        // Simulate pressure rising from 2 to 4 bar over 1 second
+        let current_pressure = 4.0;
+        let elapsed = Duration::from_secs(1);
+
+        let rate = calculate_presssure_change_speed(current_pressure, elapsed).unwrap();
+
+        // With empty stack, should return 0.0
+        assert_eq!(rate, 0.0, "Rate with empty stack is zero");
+    }
+
+    #[test]
+    fn test_calculate_elapsed_time_empty_stack() {
+        let now = SystemTime::now();
+        let elapsed = calculate_elapsed_time_from_last_snapshot(now).unwrap();
+
+        // Empty stack should return 0 duration
+        assert_eq!(elapsed.as_secs(), 0);
+    }
+
+    #[test]
+    fn test_espresso_state_snapshot_structure() {
+        // Just verify the struct can be created with all fields
+        let snapshot = EspressoStateSnapshot {
+            pressure: 9.0,
+            boiler_temp: 92.5,
+            estimated_espresso_flow: 1.5,
+            time: SystemTime::now(),
+            elapsed_time_from_last_read: Duration::from_millis(100),
+            estimated_weight: 25.0,
+            measured_flow: crate::sensors::flow::Flow { enter: 2.0, exit: 0.5 },
+            espresso_flow: 1.5,
+            pressure_change_speed: 0.1,
+            pump_flow: 1.3,
+        };
+
+        assert_eq!(snapshot.pressure, 9.0);
+        assert_eq!(snapshot.boiler_temp, 92.5);
+        assert!(snapshot.time <= SystemTime::now());
+    }
+
+    #[test]
+    fn test_push_and_pop_snapshot() {
+        // Initialize stack if needed
+        let snapshot = EspressoStateSnapshot {
+            pressure: 5.0,
+            boiler_temp: 90.0,
+            estimated_espresso_flow: 1.0,
+            time: SystemTime::now(),
+            elapsed_time_from_last_read: Duration::from_millis(100),
+            estimated_weight: 0.0,
+            measured_flow: crate::sensors::flow::Flow { enter: 1.0, exit: 0.0 },
+            espresso_flow: 1.0,
+            pressure_change_speed: 0.0,
+            pump_flow: 1.0,
+        };
+
+        // These functions should not panic
+        push_snapshot(snapshot.clone());
+        pop_snapshot();
+    }
 }

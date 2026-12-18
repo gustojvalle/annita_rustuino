@@ -94,6 +94,9 @@ fn set_pump_to_raw_value(val: u8) {
 }
 
 fn get_pump_flow_per_click(pressure: &f32) -> f32 {
+    if pressure == &0.0 {
+        return FLOW_PER_CLICK_AT_ZERO_BAR * FPC_MULTIPLIER;
+    }
     let fpc = (PRESSURE_INEFFICIENCY_COEFFICIENT[5] / pressure
         + PRESSURE_INEFFICIENCY_COEFFICIENT[6])
         * (-pressure * pressure)
@@ -146,3 +149,165 @@ fn pump_set(val: u8) {
 
 // Placeholder for TIM9, assuming a constant value or variable
 const TIM9: u32 = 9;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_get_pump_flow_per_click_at_zero_bar() {
+        let fpc = get_pump_flow_per_click(&0.0);
+        // At 0 bar, should be close to base flow (0.27 * 1.2)
+        assert!(fpc > 0.3 && fpc < 0.35, "FPC at 0 bar: {}", fpc);
+    }
+
+    #[test]
+    fn test_get_pump_flow_per_click_at_9_bar() {
+        let fpc = get_pump_flow_per_click(&9.0);
+        // At 9 bar (espresso), flow should be reduced due to pressure
+        // Should be less than at 0 bar
+        let fpc_zero = get_pump_flow_per_click(&0.0);
+        assert!(fpc < fpc_zero, "FPC at 9 bar ({}) should be < FPC at 0 bar ({})", fpc, fpc_zero);
+    }
+
+    #[test]
+    fn test_get_pump_flow_per_click_decreases_with_pressure() {
+        let fpc_0 = get_pump_flow_per_click(&0.0);
+        let fpc_3 = get_pump_flow_per_click(&3.0);
+        let fpc_6 = get_pump_flow_per_click(&6.0);
+        let fpc_9 = get_pump_flow_per_click(&9.0);
+
+        // Flow should monotonically decrease with pressure
+        assert!(fpc_0 > fpc_3, "FPC decreases from 0→3 bar");
+        assert!(fpc_3 > fpc_6, "FPC decreases from 3→6 bar");
+        assert!(fpc_6 > fpc_9, "FPC decreases from 6→9 bar");
+    }
+
+    #[test]
+    fn test_get_pump_flow() {
+        let flow_10cps_0bar = get_pump_flow(10, &0.0);
+        let flow_10cps_9bar = get_pump_flow(10, &9.0);
+
+        // Same CPS at different pressures should yield different flows
+        assert!(flow_10cps_0bar > flow_10cps_9bar, "Flow decreases with pressure");
+        assert!(flow_10cps_0bar > 0.0, "Flow at 0 bar should be positive");
+        assert!(flow_10cps_9bar > 0.0, "Flow at 9 bar should be positive");
+    }
+
+    #[test]
+    fn test_get_clicks_per_second_for_flow() {
+        let cps_1ml_0bar = get_clicks_per_second_for_flow(&1.0, &0.0);
+        let cps_1ml_9bar = get_clicks_per_second_for_flow(&1.0, &9.0);
+
+        // To get same flow at higher pressure, need more CPS
+        assert!(cps_1ml_9bar > cps_1ml_0bar, "CPS increases with pressure for same flow");
+    }
+
+    #[test]
+    fn test_get_clicks_per_second_respects_max() {
+        // Request very high flow
+        let cps_high = get_clicks_per_second_for_flow(&100.0, &0.0);
+        assert!(cps_high <= MAX_PUMP_CLICKS_PER_SECOND as f32, "CPS capped at max");
+    }
+
+    #[test]
+    fn test_get_pump_pct_zero_pressure() {
+        // Create minimal test snapshot
+        let snapshot = EspressoStateSnapshot {
+            pressure: 0.0,
+            boiler_temp: 90.0,
+            estimated_espresso_flow: 0.0,
+            time: std::time::SystemTime::now(),
+            elapsed_time_from_last_read: std::time::Duration::from_millis(100),
+            estimated_weight: 0.0,
+            measured_flow: crate::sensors::flow::Flow { enter: 0.0, exit: 0.0 },
+            espresso_flow: 0.0,
+            pressure_change_speed: 0.0,
+            pump_flow: 0.0,
+        };
+
+        let pct = get_pump_pct(&0.0, &0.0, &snapshot);
+        assert_eq!(pct, 0.0, "Zero target pressure → zero pump");
+    }
+
+    #[test]
+    fn test_get_pump_pct_pressure_building() {
+        // Simulate pressure ramp-up phase
+        let snapshot = EspressoStateSnapshot {
+            pressure: 4.0,  // Current pressure
+            boiler_temp: 90.0,
+            estimated_espresso_flow: 0.0,
+            time: std::time::SystemTime::now(),
+            elapsed_time_from_last_read: std::time::Duration::from_millis(100),
+            estimated_weight: 0.0,
+            measured_flow: crate::sensors::flow::Flow { enter: 0.0, exit: 0.0 },
+            espresso_flow: 0.0,
+            pressure_change_speed: 0.5,  // Rising
+            pump_flow: 0.0,
+        };
+
+        let target = 9.0;  // Target 9 bar
+        let flow_restriction = 2.0;
+        let pct = get_pump_pct(&target, &flow_restriction, &snapshot);
+
+        // Should be positive (ramping up pressure)
+        assert!(pct > 0.0, "Pump should be on when building pressure");
+        // Should be reasonable (not maxed out)
+        assert!(pct <= 1.0, "Pump percentage within range");
+    }
+
+    #[test]
+    fn test_get_pump_pct_pressure_stable() {
+        // Simulate at-pressure phase
+        let snapshot = EspressoStateSnapshot {
+            pressure: 9.0,    // At target
+            boiler_temp: 90.0,
+            estimated_espresso_flow: 0.0,
+            time: std::time::SystemTime::now(),
+            elapsed_time_from_last_read: std::time::Duration::from_millis(100),
+            estimated_weight: 0.0,
+            measured_flow: crate::sensors::flow::Flow { enter: 0.0, exit: 0.0 },
+            espresso_flow: 0.0,
+            pressure_change_speed: 0.0,  // Stable
+            pump_flow: 1.5,
+        };
+
+        let target = 9.0;
+        let flow_restriction = 2.0;
+        let pct = get_pump_pct(&target, &flow_restriction, &snapshot);
+
+        // At target with stable pressure, should maintain some flow
+        assert!(pct >= 0.0, "Pump percentage non-negative");
+        assert!(pct <= 1.0, "Pump percentage within range");
+    }
+
+    #[test]
+    fn test_get_pump_pct_pressure_falling() {
+        // Simulate pressure decline (need to increase pump)
+        let snapshot = EspressoStateSnapshot {
+            pressure: 8.0,    // Dropping below target
+            boiler_temp: 90.0,
+            estimated_espresso_flow: 0.0,
+            time: std::time::SystemTime::now(),
+            elapsed_time_from_last_read: std::time::Duration::from_millis(100),
+            estimated_weight: 0.0,
+            measured_flow: crate::sensors::flow::Flow { enter: 0.0, exit: 0.0 },
+            espresso_flow: 0.0,
+            pressure_change_speed: -0.3,  // Falling
+            pump_flow: 1.5,
+        };
+
+        let target = 9.0;
+        let flow_restriction = 2.0;
+        let pct = get_pump_pct(&target, &flow_restriction, &snapshot);
+
+        // Should be positive to recover pressure
+        assert!(pct > 0.0, "Pump should be on to recover pressure");
+    }
+
+    #[test]
+    fn test_set_pump_off() {
+        // Just verify it doesn't panic
+        set_pump_off();
+    }
+}
