@@ -19,7 +19,8 @@ cargo install wasm-bindgen-cli --version 0.2.130   # must match ../simulator/was
 
 Try it locally: `cd public && python3 -m http.server 8091`.
 
-Deploy on Vercel: import the repository and set **Root Directory** to `site`.
-`vercel.json` serves `public/` with no build step.
+Deploy on Vercel: import the repository with the default settings. The
+repository root's `vercel.json` serves `site/public/` with no build step
+(or set **Root Directory** to `site`, and `site/vercel.json` does the same).
 
 More: [docs/development.md](../docs/development.md#the-website).

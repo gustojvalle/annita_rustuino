@@ -140,8 +140,12 @@ cargo install wasm-bindgen-cli --version 0.2.130   # must match simulator/wasm/C
 site/build.sh
 </code></pre>
 <p>To try it locally: <code>cd site/public &amp;&amp; python3 -m http.server 8091</code>.</p>
-<p>To deploy on Vercel, import the repository and set the project's <strong>Root
-Directory</strong> to <code>site</code>. <code>site/vercel.json</code> serves <code>public/</code> with no build step.</p>
+<p>To deploy on Vercel, import the repository with the default settings and
+skip any suggestion to set it up as multiple services. The <code>vercel.json</code> in
+the repository root serves <code>site/public/</code> as a static site, with no install
+or build step. (Setting <strong>Root Directory</strong> to <code>site</code> also works:
+<code>site/vercel.json</code> does the same from there.) Rebuild the site and commit
+<code>site/public/</code> before pushing: Vercel deploys what is committed.</p>
 <h2 id="writing-docs">Writing docs</h2>
 <ul>
 <li>One topic per file in <code>docs/</code>, with lowercase names joined by hyphens.</li>

@@ -99,8 +99,12 @@ site/build.sh
 
 To try it locally: `cd site/public && python3 -m http.server 8091`.
 
-To deploy on Vercel, import the repository and set the project's **Root
-Directory** to `site`. `site/vercel.json` serves `public/` with no build step.
+To deploy on Vercel, import the repository with the default settings and
+skip any suggestion to set it up as multiple services. The `vercel.json` in
+the repository root serves `site/public/` as a static site, with no install
+or build step. (Setting **Root Directory** to `site` also works:
+`site/vercel.json` does the same from there.) Rebuild the site and commit
+`site/public/` before pushing: Vercel deploys what is committed.
 
 ## Writing docs
 
