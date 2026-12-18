@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardware · Annita Control</title>
+<style>
+  :root { --bg:#17120f; --panel:#221b16; --panel-2:#2b231d; --line:#3a2f27; --text:#f1e7dd;
+    --muted:#a8988a; --accent:#d9a066; --red:#e0675a; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.88em; }
+  :not(pre) > code { background:var(--panel-2); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px;
+    overflow-x:auto; line-height:1.45; }
+  header { position:sticky; top:0; z-index:10; background:rgba(23,18,15,.94); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line); }
+  header .inner { max-width:1200px; margin:0 auto; padding:10px 22px; display:flex; gap:18px; align-items:center;
+    font-size:14px; white-space:nowrap; overflow-x:auto; }
+  header .brand { font-weight:700; color:var(--text); text-decoration:none; margin-right:auto; }
+  header a { color:var(--muted); text-decoration:none; }
+  header a:hover { color:var(--text); }
+  header .try { color:var(--bg); background:var(--accent); padding:5px 12px; border-radius:999px; font-weight:600; }
+  .layout { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:230px minmax(0,1fr); gap:40px; padding:0 22px; }
+  aside { position:sticky; top:60px; align-self:start; padding:28px 0; max-height:calc(100vh - 60px); overflow-y:auto; }
+  aside ul { list-style:none; margin:0; padding:0; }
+  aside a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:15px; }
+  aside a:hover { color:var(--text); background:var(--panel); }
+  aside a.current { color:var(--text); background:var(--panel-2); font-weight:600; }
+  aside .extra { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  main { padding:28px 0 80px; min-width:0; max-width:820px; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 18px; letter-spacing:-.01em; }
+  h2 { font-size:24px; margin:40px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:18px; margin:26px 0 8px; }
+  p, ul, ol { margin:0 0 14px; }
+  li { margin:3px 0; }
+  .table-wrap { overflow-x:auto; margin:8px 0 18px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  img { max-width:100%; height:auto; display:block; margin:14px 0 20px; border-radius:12px; }
+  blockquote { margin:0 0 16px; padding:10px 16px; border-left:3px solid var(--red); background:#2a1d1a; border-radius:0 8px 8px 0; }
+  blockquote p:last-child { margin-bottom:0; }
+  .toc { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:0 0 24px; }
+  .toc p { margin:0 0 6px; color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .toc ul { margin:0; padding-left:18px; }
+  .source { margin-top:40px; font-size:14px; }
+  footer { border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+  footer .inner { max-width:1200px; margin:0 auto; padding:22px; }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns:1fr; gap:0; }
+    aside { position:static; max-height:none; padding:16px 0 0; border-bottom:1px solid var(--line); }
+    aside ul { display:flex; flex-wrap:wrap; gap:4px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="inner">
+  <a class="brand" href="/">Annita Control</a>
+  <a href="/docs/">Docs</a>
+  <a href="/docs/bill-of-materials/">Parts</a>
+  <a href="https://github.com/gustojvalle/controls_app" rel="noopener">App</a>
+  <a class="try" href="/simulator">Try the simulator</a>
+</div></header>
+<div class="layout">
+  <aside>
+    <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/disclaimer/">Disclaimer</a></li><li><a href="/docs/architecture/">Architecture</a></li><li><a class="current" href="/docs/hardware/">Hardware</a></li><li><a href="/docs/bill-of-materials/">Bill of materials</a></li><li><a href="/docs/pump-control/">Pump control</a></li><li><a href="/docs/profiles/">Profiles</a></li><li><a href="/docs/ble-protocol/">Bluetooth protocol</a></li><li><a href="/docs/simulator/">Simulator</a></li><li><a href="/docs/development/">Development</a></li></ul>
+    <div class="extra"><ul>
+      <li><a href="/simulator">Simulator</a></li>
+      <li><a href="https://github.com/gustojvalle/controls_app" rel="noopener">Tablet app (repo)</a></li>
+    </ul></div>
+  </aside>
+  <main>
+<h1 id="hardware">Hardware</h1><nav class="toc"><p>On this page</p><ul><li><a href="#wiring-overview">Wiring overview</a></li><li><a href="#pin-map">Pin map</a></li><li><a href="#pump">Pump</a></li><li><a href="#three-way-valve">Three-way valve</a></li><li><a href="#boiler">Boiler</a></li><li><a href="#pressure-sensor">Pressure sensor</a></li><li><a href="#temperature">Temperature</a></li><li><a href="#flow-sensors">Flow sensors</a></li></ul></nav>
+<blockquote>
+<p><strong>Mains voltage.</strong> The pump, valve, boiler and the dimmer module all switch
+mains power. Work on the machine unplugged, and only if you know what you
+are doing.</p>
+</blockquote>
+<h2 id="wiring-overview">Wiring overview</h2>
+<p><img loading="lazy" src="/docs/diagrams/wiring.svg" alt="Wiring overview" /></p>
+<h2 id="pin-map">Pin map</h2>
+<p>From <a href="https://github.com/gustojvalle/annita_rustuino/blob/main/src/board/board.rs"><code>src/board/board.rs</code></a> and the PSM driver:</p>
+<div class="table-wrap"><table><thead><tr><th>Part</th><th>ESP32 pin</th><th>Direction</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Mains zero-cross detector</td><td>GPIO33</td><td>in</td><td>Falling edge, internal pull-up</td></tr>
+<tr><td>Pump triac gate</td><td>GPIO23</td><td>out</td><td>High fires the triac for that mains cycle</td></tr>
+<tr><td>Three-way solenoid valve</td><td>GPIO19</td><td>out</td><td>High energises the valve (see below)</td></tr>
+<tr><td>Boiler relay</td><td>GPIO18</td><td>out</td><td>Set high at boot, nothing switches it yet</td></tr>
+<tr><td>Brew switch</td><td>GPIO25</td><td>in</td><td>Read every tick</td></tr>
+<tr><td>Pressure transducer</td><td>GPIO12</td><td>analog (ADC2)</td><td>11 dB attenuation, read in millivolts</td></tr>
+<tr><td>MAX6675 thermocouple: data / chip select / clock</td><td>GPIO15 / GPIO5 / GPIO4</td><td>SPI</td><td>GPIO22 is claimed as a dummy MOSI</td></tr>
+<tr><td>Status LED</td><td>GPIO2</td><td>out</td><td>Switched by the app's <code>{"led": …}</code> message</td></tr>
+</tbody></table></div>
+<p>GPIO17, GPIO20 and GPIO21 are reserved in the code (for the pump and two more
+temperature probes) but not used.</p>
+<p><strong>GPIO12 is a strapping pin.</strong> If the pressure sensor pulls it high while the
+ESP32 boots, the flash voltage is set wrong and the board may not start. If
+that happens, move the sensor to an ADC1 pin (GPIO32–39). ADC1 also keeps
+working while the radio is on; ADC2 shares hardware with Wi-Fi.</p>
+<h2 id="pump">Pump</h2>
+<p>A vibratory pump (Ulka/CEME type), driven through a triac on a RobotDyn-style
+dimmer module that also provides the zero-cross signal. The firmware uses
+pulse skipping, not phase-angle dimming. See <a href="/docs/pump-control/">pump-control.md</a>.</p>
+<p>At boot the PSM driver counts zero-cross edges for one second:</p>
+<ul>
+<li>Fewer than 20 a second: no signal. The driver logs an error and the pump
+won't run.</li>
+<li>More than 80 a second: the detector reports both half-cycles, so the driver
+only uses every second edge.</li>
+</ul>
+<h2 id="three-way-valve">Three-way valve</h2>
+<p>The valve is energised for the whole shot, so water goes from the pump to the
+group. At the end of every shot it is released, which vents the pressure above
+the puck to the drip tray. While the machine is idle the valve is released. It
+is not energised just because the machine is on.</p>
+<p>The firmware assumes a <strong>high</strong> pin energises the valve. Many relay boards are
+active-low. Check yours: with the machine idle (GPIO19 low), the valve should
+be at rest and the group open to the drip tray. If it is energised instead,
+flip the levels in <code>Board::set_three_way_valve</code>.</p>
+<h2 id="boiler">Boiler</h2>
+<p>The firmware switches the boiler relay on at boot and leaves it on. The
+machine's own thermostat, in series, regulates the temperature. Temperature
+control by the firmware is not written yet. <code>src/actuators/boiler.rs</code> is an
+empty placeholder.</p>
+<h2 id="pressure-sensor">Pressure sensor</h2>
+<p>The ESP32 reads the transducer in millivolts. Those are converted to bar by
+<code>pressure_mv_to_bar</code> in <a href="https://github.com/gustojvalle/annita_rustuino/blob/main/core/src/conversions.rs"><code>core/src/conversions.rs</code></a>,
+a straight line between two calibration points:</p>
+<div class="table-wrap"><table><thead><tr><th>Constant</th><th>Placeholder value</th></tr></thead><tbody>
+<tr><td><code>PRESSURE_SENSOR_ZERO_MV</code></td><td>0 mV at 0 bar</td></tr>
+<tr><td><code>PRESSURE_SENSOR_FULL_SCALE_MV</code></td><td>3100 mV</td></tr>
+<tr><td><code>PRESSURE_SENSOR_FULL_SCALE_BAR</code></td><td>10 bar</td></tr>
+</tbody></table></div>
+<p>These values are guesses. To calibrate:</p>
+<ol>
+<li>Fit a manual gauge, or use a portafilter gauge.</li>
+<li>Log the millivolt reading at 0 bar, and at a few pressures up to about 10 bar.</li>
+<li>Set the zero point and the full-scale point from the readings. If the sensor
+isn't linear, replace the function with a lookup table.</li>
+</ol>
+<p>Most 0–12 bar transducers output 0.5–4.5 V, so they need a voltage divider to
+stay inside the ESP32's input range. Calibrate after the divider. With the
+placeholder mapping, readings saturate at 10 bar, so a target above that is
+never seen as reached.</p>
+<h2 id="temperature">Temperature</h2>
+<p>A K-type thermocouple on a MAX6675 (0.25 °C resolution, about 220 ms per
+conversion), read over SPI. A read error aborts a running shot.</p>
+<h2 id="flow-sensors">Flow sensors</h2>
+<p>Not wired yet. <code>read_flow</code> in <a href="https://github.com/gustojvalle/annita_rustuino/blob/main/src/sensors/flow.rs"><code>src/sensors/flow.rs</code></a>
+returns zero for both sensors. Because the weight in the cup is added up from
+the exit flow, weight-based stops never fire on the machine for now. Time and
+pressure stops work.</p>
+
+    <p class="source"><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/docs/hardware.md" rel="noopener">View this page's source</a></p>
+  </main>
+</div>
+<footer><div class="inner">
+  Everything you do with this project is at your own risk; the authors accept no liability for any damage.
+  <a href="/docs/disclaimer/">Read the disclaimer</a>.
+</div></footer>
+</body>
+</html>

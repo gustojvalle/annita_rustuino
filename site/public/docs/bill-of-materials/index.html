@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill of materials · Annita Control</title>
+<style>
+  :root { --bg:#17120f; --panel:#221b16; --panel-2:#2b231d; --line:#3a2f27; --text:#f1e7dd;
+    --muted:#a8988a; --accent:#d9a066; --red:#e0675a; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.88em; }
+  :not(pre) > code { background:var(--panel-2); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px;
+    overflow-x:auto; line-height:1.45; }
+  header { position:sticky; top:0; z-index:10; background:rgba(23,18,15,.94); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line); }
+  header .inner { max-width:1200px; margin:0 auto; padding:10px 22px; display:flex; gap:18px; align-items:center;
+    font-size:14px; white-space:nowrap; overflow-x:auto; }
+  header .brand { font-weight:700; color:var(--text); text-decoration:none; margin-right:auto; }
+  header a { color:var(--muted); text-decoration:none; }
+  header a:hover { color:var(--text); }
+  header .try { color:var(--bg); background:var(--accent); padding:5px 12px; border-radius:999px; font-weight:600; }
+  .layout { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:230px minmax(0,1fr); gap:40px; padding:0 22px; }
+  aside { position:sticky; top:60px; align-self:start; padding:28px 0; max-height:calc(100vh - 60px); overflow-y:auto; }
+  aside ul { list-style:none; margin:0; padding:0; }
+  aside a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:15px; }
+  aside a:hover { color:var(--text); background:var(--panel); }
+  aside a.current { color:var(--text); background:var(--panel-2); font-weight:600; }
+  aside .extra { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  main { padding:28px 0 80px; min-width:0; max-width:820px; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 18px; letter-spacing:-.01em; }
+  h2 { font-size:24px; margin:40px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:18px; margin:26px 0 8px; }
+  p, ul, ol { margin:0 0 14px; }
+  li { margin:3px 0; }
+  .table-wrap { overflow-x:auto; margin:8px 0 18px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  img { max-width:100%; height:auto; display:block; margin:14px 0 20px; border-radius:12px; }
+  blockquote { margin:0 0 16px; padding:10px 16px; border-left:3px solid var(--red); background:#2a1d1a; border-radius:0 8px 8px 0; }
+  blockquote p:last-child { margin-bottom:0; }
+  .toc { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:0 0 24px; }
+  .toc p { margin:0 0 6px; color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .toc ul { margin:0; padding-left:18px; }
+  .source { margin-top:40px; font-size:14px; }
+  footer { border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+  footer .inner { max-width:1200px; margin:0 auto; padding:22px; }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns:1fr; gap:0; }
+    aside { position:static; max-height:none; padding:16px 0 0; border-bottom:1px solid var(--line); }
+    aside ul { display:flex; flex-wrap:wrap; gap:4px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="inner">
+  <a class="brand" href="/">Annita Control</a>
+  <a href="/docs/">Docs</a>
+  <a href="/docs/bill-of-materials/">Parts</a>
+  <a href="https://github.com/gustojvalle/controls_app" rel="noopener">App</a>
+  <a class="try" href="/simulator">Try the simulator</a>
+</div></header>
+<div class="layout">
+  <aside>
+    <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/disclaimer/">Disclaimer</a></li><li><a href="/docs/architecture/">Architecture</a></li><li><a href="/docs/hardware/">Hardware</a></li><li><a class="current" href="/docs/bill-of-materials/">Bill of materials</a></li><li><a href="/docs/pump-control/">Pump control</a></li><li><a href="/docs/profiles/">Profiles</a></li><li><a href="/docs/ble-protocol/">Bluetooth protocol</a></li><li><a href="/docs/simulator/">Simulator</a></li><li><a href="/docs/development/">Development</a></li></ul>
+    <div class="extra"><ul>
+      <li><a href="/simulator">Simulator</a></li>
+      <li><a href="https://github.com/gustojvalle/controls_app" rel="noopener">Tablet app (repo)</a></li>
+    </ul></div>
+  </aside>
+  <main>
+<h1 id="bill-of-materials">Bill of materials</h1><nav class="toc"><p>On this page</p><ul><li><a href="#electronics">Electronics</a></li><li><a href="#already-in-the-machine">Already in the machine</a></li><li><a href="#not-wired-yet">Not wired yet</a></li><li><a href="#the-tablet">The tablet</a></li></ul></nav>
+<p>The parts the firmware is written for. The machine is a Lelit Anita: a
+single-boiler espresso machine with a vibratory pump, a three-way solenoid
+valve and a brew switch. Other machines built the same way should work with
+the same parts.</p>
+<blockquote>
+<p>Part choices marked <em>to confirm</em> aren't fixed by the code yet. Check the
+ratings against your machine before buying, and read the
+<a href="/docs/disclaimer/">disclaimer</a>.</p>
+</blockquote>
+<h2 id="electronics">Electronics</h2>
+<div class="table-wrap"><table><thead><tr><th>Qty</th><th>Part</th><th>Used for</th><th>Notes</th></tr></thead><tbody>
+<tr><td>1</td><td>ESP32 dev board (ESP32-WROOM-32 module)</td><td>Runs the firmware and Bluetooth</td><td>Any classic ESP32 board with GPIO2–33 broken out. Not the S2, S3 or C3: the firmware targets <code>xtensa-esp32-espidf</code></td></tr>
+<tr><td>1</td><td>Zero-cross and triac dimmer module, RobotDyn type</td><td>Pump power (pulse skipping) and the mains zero-cross signal</td><td>Needs a zero-cross output and a triac gate input. Only the gate input is driven; the module's dimming chip isn't used</td></tr>
+<tr><td>1</td><td>Relay or SSR module, 3.3 V logic</td><td>Three-way solenoid valve</td><td>Rated for the valve coil's mains current. Check whether it is active-low (see <a href="/docs/hardware/#three-way-valve">hardware.md</a>)</td></tr>
+<tr><td>1</td><td>Relay or SSR module, 3.3 V logic</td><td>Boiler element</td><td>Rated for the element's current, with margin (about 1 kW at mains voltage). <em>To confirm</em></td></tr>
+<tr><td>1</td><td>MAX6675 module with K-type thermocouple</td><td>Boiler temperature</td><td>Thermocouple mounted on the boiler</td></tr>
+<tr><td>1</td><td>Pressure transducer, 0–12 bar (or more)</td><td>Pressure at the pump outlet or the group</td><td>Analog output. Most are 0.5–4.5 V, so add a divider for the ESP32's 3.3 V input. Fitting and thread <em>to confirm</em> for your machine</td></tr>
+<tr><td>2</td><td>Resistors for the pressure divider</td><td>Bring the sensor's output under 3.3 V</td><td>Values depend on the sensor</td></tr>
+<tr><td>1</td><td>5 V power supply, mains input</td><td>Powers the ESP32 and the modules</td><td>Enclosed, rated for the machine's internal temperature</td></tr>
+<tr><td>—</td><td>Wire, connectors, heat-resistant sleeving, an enclosure</td><td></td><td>Mains wiring rated for the machine's current and heat</td></tr>
+</tbody></table></div>
+<h2 id="already-in-the-machine">Already in the machine</h2>
+<div class="table-wrap"><table><thead><tr><th>Part</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Vibratory pump (Ulka/CEME type)</td><td>Driven through the dimmer module's triac</td></tr>
+<tr><td>Three-way solenoid valve</td><td>Driven through its relay</td></tr>
+<tr><td>Brew switch</td><td>Wired to GPIO25 as a logic input. Keep mains off this line</td></tr>
+<tr><td>Boiler thermostat</td><td>Stays in series with the boiler relay, as a safety limit and as the temperature control for now</td></tr>
+<tr><td>Over-pressure valve (OPV)</td><td>Mechanical pressure limit; leave it in place</td></tr>
+</tbody></table></div>
+<h2 id="not-wired-yet">Not wired yet</h2>
+<div class="table-wrap"><table><thead><tr><th>Part</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Flow sensors (in and out)</td><td>The code reads none yet (see <a href="/docs/hardware/#flow-sensors">hardware.md</a>)</td></tr>
+<tr><td>A second thermocouple</td><td>GPIO20 and GPIO21 are reserved for more probes</td></tr>
+</tbody></table></div>
+<h2 id="the-tablet">The tablet</h2>
+<p>Any Android tablet with Bluetooth LE that runs the
+<a href="https://github.com/gustojvalle/controls_app">controls_app</a>. An old tablet
+works.</p>
+
+    <p class="source"><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/docs/bill-of-materials.md" rel="noopener">View this page's source</a></p>
+  </main>
+</div>
+<footer><div class="inner">
+  Everything you do with this project is at your own risk; the authors accept no liability for any damage.
+  <a href="/docs/disclaimer/">Read the disclaimer</a>.
+</div></footer>
+</body>
+</html>

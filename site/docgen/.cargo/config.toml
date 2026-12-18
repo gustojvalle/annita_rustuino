@@ -1,0 +1,5 @@
+# Override the parent folder's ESP32 target: this tool runs on the computer.
+# (Cargo has no "build for this computer" value here, so the Apple Silicon
+# target is named; site/build.sh passes the right --target anyway.)
+[build]
+target = "aarch64-apple-darwin"

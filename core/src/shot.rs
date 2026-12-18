@@ -4,7 +4,9 @@
 //! runs the pump controller while brewing, and returns a snapshot whenever one
 //! should be sent to the app. Nothing here blocks, so BLE stays responsive.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use crate::clock::Instant;
 
 use serde::{Deserialize, Serialize};
 

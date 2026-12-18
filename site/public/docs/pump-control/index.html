@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pump control · Annita Control</title>
+<style>
+  :root { --bg:#17120f; --panel:#221b16; --panel-2:#2b231d; --line:#3a2f27; --text:#f1e7dd;
+    --muted:#a8988a; --accent:#d9a066; --red:#e0675a; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.88em; }
+  :not(pre) > code { background:var(--panel-2); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px;
+    overflow-x:auto; line-height:1.45; }
+  header { position:sticky; top:0; z-index:10; background:rgba(23,18,15,.94); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line); }
+  header .inner { max-width:1200px; margin:0 auto; padding:10px 22px; display:flex; gap:18px; align-items:center;
+    font-size:14px; white-space:nowrap; overflow-x:auto; }
+  header .brand { font-weight:700; color:var(--text); text-decoration:none; margin-right:auto; }
+  header a { color:var(--muted); text-decoration:none; }
+  header a:hover { color:var(--text); }
+  header .try { color:var(--bg); background:var(--accent); padding:5px 12px; border-radius:999px; font-weight:600; }
+  .layout { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:230px minmax(0,1fr); gap:40px; padding:0 22px; }
+  aside { position:sticky; top:60px; align-self:start; padding:28px 0; max-height:calc(100vh - 60px); overflow-y:auto; }
+  aside ul { list-style:none; margin:0; padding:0; }
+  aside a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:15px; }
+  aside a:hover { color:var(--text); background:var(--panel); }
+  aside a.current { color:var(--text); background:var(--panel-2); font-weight:600; }
+  aside .extra { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  main { padding:28px 0 80px; min-width:0; max-width:820px; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 18px; letter-spacing:-.01em; }
+  h2 { font-size:24px; margin:40px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:18px; margin:26px 0 8px; }
+  p, ul, ol { margin:0 0 14px; }
+  li { margin:3px 0; }
+  .table-wrap { overflow-x:auto; margin:8px 0 18px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  img { max-width:100%; height:auto; display:block; margin:14px 0 20px; border-radius:12px; }
+  blockquote { margin:0 0 16px; padding:10px 16px; border-left:3px solid var(--red); background:#2a1d1a; border-radius:0 8px 8px 0; }
+  blockquote p:last-child { margin-bottom:0; }
+  .toc { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:0 0 24px; }
+  .toc p { margin:0 0 6px; color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .toc ul { margin:0; padding-left:18px; }
+  .source { margin-top:40px; font-size:14px; }
+  footer { border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+  footer .inner { max-width:1200px; margin:0 auto; padding:22px; }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns:1fr; gap:0; }
+    aside { position:static; max-height:none; padding:16px 0 0; border-bottom:1px solid var(--line); }
+    aside ul { display:flex; flex-wrap:wrap; gap:4px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="inner">
+  <a class="brand" href="/">Annita Control</a>
+  <a href="/docs/">Docs</a>
+  <a href="/docs/bill-of-materials/">Parts</a>
+  <a href="https://github.com/gustojvalle/controls_app" rel="noopener">App</a>
+  <a class="try" href="/simulator">Try the simulator</a>
+</div></header>
+<div class="layout">
+  <aside>
+    <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/disclaimer/">Disclaimer</a></li><li><a href="/docs/architecture/">Architecture</a></li><li><a href="/docs/hardware/">Hardware</a></li><li><a href="/docs/bill-of-materials/">Bill of materials</a></li><li><a class="current" href="/docs/pump-control/">Pump control</a></li><li><a href="/docs/profiles/">Profiles</a></li><li><a href="/docs/ble-protocol/">Bluetooth protocol</a></li><li><a href="/docs/simulator/">Simulator</a></li><li><a href="/docs/development/">Development</a></li></ul>
+    <div class="extra"><ul>
+      <li><a href="/simulator">Simulator</a></li>
+      <li><a href="https://github.com/gustojvalle/controls_app" rel="noopener">Tablet app (repo)</a></li>
+    </ul></div>
+  </aside>
+  <main>
+<h1 id="pump-control">Pump control</h1><nav class="toc"><p>On this page</p><ul><li><a href="#the-pump-is-not-a-motor">The pump is not a motor</a></li><li><a href="#the-psm-driver">The PSM driver</a></li><li><a href="#the-pump-model">The pump model</a></li><li><a href="#holding-a-pressure">Holding a pressure</a></li><li><a href="#holding-a-flow">Holding a flow</a></li><li><a href="#timing">Timing</a></li></ul></nav>
+<p>The pump control follows <a href="https://gaggiuino.github.io/">Gaggiuino</a>: the same
+way of switching the pump, the same pump model and the same controller
+formulas. Gaggiuino measured them on similar vibratory pumps. They still need
+checking on this machine.</p>
+<h2 id="the-pump-is-not-a-motor">The pump is not a motor</h2>
+<p>A vibratory pump (Ulka, CEME and similar) is a piston on a spring, pulled by a
+coil. A diode in series means it makes <strong>one stroke per mains cycle</strong>: 50
+strokes a second on 50 Hz mains. Each stroke pushes a small volume of water,
+and the volume falls as the pressure it pushes against rises.</p>
+<p>There are two ways to run it at part power:</p>
+<ul>
+<li><strong>Phase-angle dimming</strong> cuts every half-cycle short. The pump still strokes
+every cycle, but each stroke is weaker by an amount that is hard to predict.
+This is how lamp dimmers, and the <code>rbd_dimmer</code> crate, work.</li>
+<li><strong>Pulse skipping (PSM)</strong> lets whole mains cycles through or blocks them.
+Every stroke is a full stroke, and power is how many strokes happen.</li>
+</ul>
+<p>The firmware uses pulse skipping. Every stroke is a full stroke, so the pump
+model (volume per stroke at a given pressure) stays valid. And because the
+driver knows which cycles it let through, the click rate is measured, not
+estimated.</p>
+<p><img loading="lazy" src="/docs/diagrams/psm.svg" alt="Pulse skipping at 40 % power" /></p>
+<h2 id="the-psm-driver">The PSM driver</h2>
+<p><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/src/actuators/psm.rs"><code>src/actuators/psm.rs</code></a> is a port of the PSM
+library Gaggiuino uses.</p>
+<ul>
+<li>A GPIO interrupt fires on each falling edge of the zero-cross signal.
+Edges less than 6 ms apart are ignored as noise.</li>
+<li>On each mains cycle the interrupt adds the power setting (0–100) to an
+accumulator. If the total reaches 100, it subtracts 100, fires the triac for
+that cycle and counts a click. Otherwise the cycle is skipped. This spreads
+the strokes as evenly as possible: 40 % fires two cycles in every five.</li>
+<li>If the detector reports both half-cycles (more than 80 edges a second), only
+every second edge is used.</li>
+<li><code>calculate_cps()</code> returns the clicks counted since the previous call,
+divided by the time between the calls.</li>
+</ul>
+<p>The interrupt only touches 32-bit atomics and calls <code>gpio_set_level</code>, which is
+safe in interrupt context. The ESP32 has no 64-bit atomics.</p>
+<h2 id="the-pump-model">The pump model</h2>
+<p><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/core/src/pump.rs"><code>core/src/pump.rs</code></a>. The volume of one stroke, in ml, at
+pressure <code>p</code> (bar):</p>
+<pre><code class="language-text">fpc(p) = 1.2 × (0.27 − (c5·p + c6·p²) − c0 + c1·p − c2·p² + c3·p³ − c4·p⁴)
+c = [0.045, 0.015, 0.0033, 0.000685, 0.000045, 0.009, −0.0018]
+</code></pre>
+<p>This is Gaggiuino's curve. It writes the first term as <code>(c5/p + c6)·(−p²)</code>,
+which is the same value for any <code>p ≠ 0</code>. That form divides by <code>p</code>, and as the
+pressure decays towards zero the division overflows and produces NaN. The
+firmware uses the form without the division, and a test compares it with the
+original from 0.1 to 15 bar.</p>
+<p>From the model:</p>
+<ul>
+<li><strong>pump flow</strong> (ml/s) = clicks per second × <code>fpc(pressure)</code></li>
+<li><strong>clicks needed</strong> for a target flow = flow ÷ <code>fpc(pressure)</code>, capped at 50 a
+second</li>
+</ul>
+<h2 id="holding-a-pressure">Holding a pressure</h2>
+<p><code>get_pump_pct</code> gives a power from 0 to 1, from the gap between the target and
+the current pressure (<code>diff = target − pressure</code>):</p>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Power</th></tr></thead><tbody>
+<tr><td>Target is 0</td><td>off</td></tr>
+<tr><td>More than 2 bar below the target</td><td><code>0.25 + 0.2·diff</code></td></tr>
+<tr><td>Below the target</td><td>power that keeps the current flow × 0.95, plus <code>0.1 + 0.2·diff</code></td></tr>
+<tr><td>At or above the target, pressure falling</td><td>20 % of the power that keeps the current flow</td></tr>
+<tr><td>At or above the target, pressure steady or rising</td><td>off</td></tr>
+</tbody></table></div>
+<p>Each result is capped by the phase's flow limit: the power that would give
+that flow at the current pressure.</p>
+<h2 id="holding-a-flow">Holding a flow</h2>
+<p><code>flow_control_power</code> sets the power for the clicks that give the target flow at
+the current pressure. If the phase has a pressure limit and the pressure is
+above half of it, it hands over to the pressure controller, aiming at the
+limit with the flow target as a cap. The pressure then levels off at the limit
+instead of overshooting.</p>
+<h2 id="timing">Timing</h2>
+<p>The controller runs every 250 ms, which is slower than Gaggiuino. The limit is
+the MAX6675 thermocouple chip (see <a href="/docs/architecture/#the-control-loop">architecture.md</a>).
+The PSM driver itself switches the pump on every mains cycle, so only the
+power setting changes at 250 ms.</p>
+
+    <p class="source"><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/docs/pump-control.md" rel="noopener">View this page's source</a></p>
+  </main>
+</div>
+<footer><div class="inner">
+  Everything you do with this project is at your own risk; the authors accept no liability for any damage.
+  <a href="/docs/disclaimer/">Read the disclaimer</a>.
+</div></footer>
+</body>
+</html>

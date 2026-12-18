@@ -2,6 +2,7 @@
 name = "annita-sim"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 description = "Desktop simulator of the Lelit Anita running the firmware's control logic"
 
 [dependencies]

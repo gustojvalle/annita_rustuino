@@ -1,12 +1,14 @@
-use std::{
-    fmt,
-    time::{Duration, SystemTime},
-};
+use std::{fmt, time::Duration};
 
 use anyhow::Result;
 use serde::Serialize;
 
-use crate::{io::MachineIo, pump::get_pump_flow, shot::ShotState};
+use crate::{
+    clock::{serialize_system_time, SystemTime},
+    io::MachineIo,
+    pump::get_pump_flow,
+    shot::ShotState,
+};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Flow {
@@ -21,6 +23,7 @@ pub struct EspressoStateSnapshot {
     pub pressure: f32,
     pub boiler_temp: f32,
     pub estimated_espresso_flow: f32,
+    #[serde(serialize_with = "serialize_system_time")]
     pub time: SystemTime,
     pub elapsed_time_from_last_read: Duration,
     pub estimated_weight: f32,

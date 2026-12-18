@@ -252,9 +252,27 @@
 const $ = (id) => document.getElementById(id);
 let state = null;
 
+// Where the simulator runs: the desktop binary over HTTP, or (on the website)
+// the same simulator compiled to WebAssembly, which sets window.annitaBackend.
+// Both: state() -> the state object; control(body) -> null, or an error message.
+const httpBackend = {
+  async state() { return (await fetch('/api/state')).json(); },
+  async control(body) {
+    const res = await fetch('/api/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return res.ok ? null : await res.text();
+  },
+};
+function backend() {
+  if (window.annitaBackend) return window.annitaBackend;
+  return window.annitaBackendLoading ? null : httpBackend;
+}
+
 async function control(body) {
-  await fetch('/api/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const b = backend();
+  if (!b) return 'The simulator is still loading';
+  const error = await b.control(body);
   refresh();
+  return error;
 }
 
 $('brewBtn').onclick = () => control({ brew_switch: !(state && state.inputs.brew_switch) });
@@ -270,10 +288,9 @@ $('loadProfile').onclick = async () => {
   let profile;
   try { profile = JSON.parse($('profileJson').value); }
   catch (e) { msg.className = 'error'; msg.textContent = 'Not valid JSON: ' + e.message; return; }
-  const res = await fetch('/api/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile }) });
-  if (res.ok) { profileDirty = false; msg.className = 'ok'; msg.textContent = 'Loaded.'; }
-  else { msg.className = 'error'; msg.textContent = await res.text(); }
-  refresh();
+  const error = await control({ profile });
+  if (!error) { profileDirty = false; msg.className = 'ok'; msg.textContent = 'Loaded.'; }
+  else { msg.className = 'error'; msg.textContent = error; }
 };
 $('presetSelect').onchange = (e) => { profileDirty = false; control({ preset: e.target.value }); };
 
@@ -469,9 +486,10 @@ function drawChart(points) {
 }
 
 async function refresh() {
+  const b = backend();
+  if (!b) return;
   try {
-    const res = await fetch('/api/state');
-    state = await res.json();
+    state = await b.state();
     render(state);
   } catch (e) { /* simulator stopped */ }
 }

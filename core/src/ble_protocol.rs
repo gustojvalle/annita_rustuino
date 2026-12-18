@@ -9,7 +9,7 @@
 //! ```
 //!
 //! A message that fits in one write is a single chunk with both bits set
-//! (`0x03`). See docs/BLE_PROTOCOL.md for the full protocol.
+//! (`0x03`). See docs/ble-protocol.md for the full protocol.
 
 use serde::{Deserialize, Serialize};
 

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 440" width="920" height="440" role="img" aria-label="Bluetooth callbacks queue profile uploads and start/stop commands; the main loop applies them, runs Controller::tick, notifies the snapshot and sleeps 250 ms.">
+<title>Bluetooth callbacks queue profile uploads and start/stop commands; the main loop applies them, runs Controller::tick, notifies the snapshot and sleeps 250 ms.</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a8988a"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9a066"/></marker></defs>
+<style>
+  .bg{fill:#221b16}
+  .box{fill:#2b231d;stroke:#4a3d33;stroke-width:1.5}
+  .core{fill:#3a2b1d;stroke:#d9a066;stroke-width:1.5}
+  .mains{fill:none;stroke:#e0675a;stroke-width:1.5;stroke-dasharray:6 5}
+  .hot{fill:#3a221d;stroke:#e0675a;stroke-width:1.5}
+  .ok{fill:#24332a;stroke:#6cc28b;stroke-width:1.5}
+  .t{fill:#f1e7dd;font:600 15px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .s{fill:#a8988a;font:13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .m{fill:#d9a066;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
+  .r{fill:#e0675a;font:600 13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .g{fill:#6cc28b;font:600 13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .l{stroke:#a8988a;stroke-width:1.5;fill:none}
+  .la{stroke:#d9a066;stroke-width:2;fill:none}
+  .grid{stroke:#3a2f27;stroke-width:1}
+</style>
+<rect class="bg" x="0" y="0" width="920" height="440" rx="12"/>
+<text class="t" x="30" y="40" text-anchor="start">Bluetooth thread (NimBLE callbacks)</text>
+<rect class="box" x="30" y="60" width="230" height="70" rx="9"/>
+<text class="t" x="145.0" y="90.0" text-anchor="middle">shot_profile write</text>
+<text class="s" x="145.0" y="110.0" text-anchor="middle">ChunkAssembler joins chunks</text>
+<rect class="box" x="30" y="160" width="230" height="70" rx="9"/>
+<text class="t" x="145.0" y="190.0" text-anchor="middle">shot_control write</text>
+<text class="s" x="145.0" y="210.0" text-anchor="middle">bytes queued as they are</text>
+<rect class="core" x="320" y="60" width="170" height="70" rx="9"/>
+<text class="t" x="405.0" y="90.0" text-anchor="middle">profile inbox</text>
+<text class="s" x="405.0" y="110.0" text-anchor="middle">up to 4 uploads</text>
+<rect class="core" x="320" y="160" width="170" height="70" rx="9"/>
+<text class="t" x="405.0" y="190.0" text-anchor="middle">command inbox</text>
+<text class="s" x="405.0" y="210.0" text-anchor="middle">up to 8 commands</text>
+<path class="l" d="M260,95 L318,95" marker-end="url(#a)"/>
+<path class="l" d="M260,195 L318,195" marker-end="url(#a)"/>
+<text class="t" x="560" y="40" text-anchor="start">Main loop, every 250 ms</text>
+<rect class="box" x="560" y="60" width="300" height="56" rx="9"/>
+<text class="t" x="710.0" y="83.0" text-anchor="middle">1. Apply uploads</text>
+<text class="s" x="710.0" y="103.0" text-anchor="middle">validate, save to flash, reply</text>
+<path class="l" d="M710,116 L710,130" marker-end="url(#a)"/>
+<rect class="box" x="560" y="132" width="300" height="56" rx="9"/>
+<text class="t" x="710.0" y="155.0" text-anchor="middle">2. Apply start / stop</text>
+<text class="s" x="710.0" y="175.0" text-anchor="middle">reply with ControlStatus</text>
+<path class="l" d="M710,188 L710,202" marker-end="url(#a)"/>
+<rect class="box" x="560" y="204" width="300" height="56" rx="9"/>
+<text class="t" x="710.0" y="227.0" text-anchor="middle">3. Controller::tick</text>
+<text class="s" x="710.0" y="247.0" text-anchor="middle">read sensors, run profile, set pump</text>
+<path class="l" d="M710,260 L710,274" marker-end="url(#a)"/>
+<rect class="box" x="560" y="276" width="300" height="56" rx="9"/>
+<text class="t" x="710.0" y="299.0" text-anchor="middle">4. Notify snapshot</text>
+<text class="s" x="710.0" y="319.0" text-anchor="middle">on snapshot_state</text>
+<path class="l" d="M710,332 L710,346" marker-end="url(#a)"/>
+<rect class="box" x="560" y="348" width="300" height="56" rx="9"/>
+<text class="t" x="710.0" y="381.0" text-anchor="middle">5. Sleep 250 ms</text>
+<path class="l" d="M860,376 C905,376 905,88 862,88" marker-end="url(#a)"/>
+<path class="la" d="M490,95 L558,88" marker-end="url(#b)"/>
+<path class="la" d="M490,195 L558,160" marker-end="url(#b)"/>
+<text class="s" x="30" y="290" text-anchor="start">The callbacks never touch the controller: they queue</text>
+<text class="s" x="30" y="310" text-anchor="start">bytes, and the main loop applies them between ticks.</text>
+</svg>

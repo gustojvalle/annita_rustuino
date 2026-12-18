@@ -4,6 +4,7 @@
 //! implements it for a simulated machine. Everything else here is shared.
 
 pub mod ble_protocol;
+pub mod clock;
 pub mod conversions;
 pub mod io;
 pub mod profile;

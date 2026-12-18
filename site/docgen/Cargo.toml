@@ -1,0 +1,10 @@
+[package]
+name = "annita-docgen"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Turns docs/*.md into the website's documentation pages"
+publish = false
+
+[dependencies]
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }

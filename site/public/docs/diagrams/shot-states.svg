@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 405" width="1000" height="405" role="img" aria-label="Shot states: idle goes to brewing on the switch or an app start. Brewing returns to idle when stopped, goes to finished when the profile ends or it is stopped with the switch on, and to aborted when a sensor fails. Finished and aborted return to idle when the switch is turned off.">
+<title>Shot states: idle goes to brewing on the switch or an app start. Brewing returns to idle when stopped, goes to finished when the profile ends or it is stopped with the switch on, and to aborted when a sensor fails. Finished and aborted return to idle when the switch is turned off.</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a8988a"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9a066"/></marker></defs>
+<style>
+  .bg{fill:#221b16}
+  .box{fill:#2b231d;stroke:#4a3d33;stroke-width:1.5}
+  .core{fill:#3a2b1d;stroke:#d9a066;stroke-width:1.5}
+  .mains{fill:none;stroke:#e0675a;stroke-width:1.5;stroke-dasharray:6 5}
+  .hot{fill:#3a221d;stroke:#e0675a;stroke-width:1.5}
+  .ok{fill:#24332a;stroke:#6cc28b;stroke-width:1.5}
+  .t{fill:#f1e7dd;font:600 15px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .s{fill:#a8988a;font:13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .m{fill:#d9a066;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
+  .r{fill:#e0675a;font:600 13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .g{fill:#6cc28b;font:600 13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .l{stroke:#a8988a;stroke-width:1.5;fill:none}
+  .la{stroke:#d9a066;stroke-width:2;fill:none}
+  .grid{stroke:#3a2f27;stroke-width:1}
+</style>
+<rect class="bg" x="0" y="0" width="1000" height="405" rx="12"/>
+<rect class="ok" x="60" y="140" width="170" height="70" rx="9"/>
+<text class="t" x="145.0" y="170.0" text-anchor="middle">idle</text>
+<text class="s" x="145.0" y="190.0" text-anchor="middle">snapshot every 1 s</text>
+<rect class="core" x="420" y="140" width="170" height="70" rx="9"/>
+<text class="t" x="505.0" y="170.0" text-anchor="middle">brewing</text>
+<text class="s" x="505.0" y="190.0" text-anchor="middle">snapshot every 250 ms</text>
+<rect class="box" x="780" y="50" width="170" height="70" rx="9"/>
+<text class="t" x="865.0" y="80.0" text-anchor="middle">finished</text>
+<text class="s" x="865.0" y="100.0" text-anchor="middle">waits for switch off</text>
+<rect class="hot" x="780" y="230" width="170" height="70" rx="9"/>
+<text class="t" x="865.0" y="260.0" text-anchor="middle">aborted</text>
+<text class="s" x="865.0" y="280.0" text-anchor="middle">waits for switch off</text>
+<path class="la" d="M230,160 L418,160" marker-end="url(#b)"/>
+<text class="s" x="324" y="150" text-anchor="middle">switch on, or app start</text>
+<path class="l" d="M418,195 L232,195" marker-end="url(#a)"/>
+<text class="s" x="324" y="215" text-anchor="middle">switch off (switch shot)</text>
+<text class="s" x="324" y="233" text-anchor="middle">app stop or switch moved off (app shot)</text>
+<path class="l" d="M590,155 C680,155 690,85 778,85" marker-end="url(#a)"/>
+<text class="s" x="612" y="105" text-anchor="start">profile done, or stopped</text>
+<text class="s" x="612" y="123" text-anchor="start">while the switch is on</text>
+<path class="l" d="M590,195 C680,195 690,265 778,265" marker-end="url(#a)"/>
+<text class="s" x="630" y="255" text-anchor="start">sensor read fails</text>
+<path class="l" d="M865,50 C865,10 145,10 145,138" marker-end="url(#a)"/>
+<text class="s" x="500" y="28" text-anchor="middle">switch off</text>
+<path class="l" d="M865,300 C865,345 145,345 145,212" marker-end="url(#a)"/>
+<text class="s" x="500" y="338" text-anchor="middle">switch off</text>
+<text class="s" x="505" y="385" text-anchor="middle">Every exit from brewing: pump off, valve released (the group vents).</text>
+</svg>

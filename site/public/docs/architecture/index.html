@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · Annita Control</title>
+<style>
+  :root { --bg:#17120f; --panel:#221b16; --panel-2:#2b231d; --line:#3a2f27; --text:#f1e7dd;
+    --muted:#a8988a; --accent:#d9a066; --red:#e0675a; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.88em; }
+  :not(pre) > code { background:var(--panel-2); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px;
+    overflow-x:auto; line-height:1.45; }
+  header { position:sticky; top:0; z-index:10; background:rgba(23,18,15,.94); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line); }
+  header .inner { max-width:1200px; margin:0 auto; padding:10px 22px; display:flex; gap:18px; align-items:center;
+    font-size:14px; white-space:nowrap; overflow-x:auto; }
+  header .brand { font-weight:700; color:var(--text); text-decoration:none; margin-right:auto; }
+  header a { color:var(--muted); text-decoration:none; }
+  header a:hover { color:var(--text); }
+  header .try { color:var(--bg); background:var(--accent); padding:5px 12px; border-radius:999px; font-weight:600; }
+  .layout { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:230px minmax(0,1fr); gap:40px; padding:0 22px; }
+  aside { position:sticky; top:60px; align-self:start; padding:28px 0; max-height:calc(100vh - 60px); overflow-y:auto; }
+  aside ul { list-style:none; margin:0; padding:0; }
+  aside a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:15px; }
+  aside a:hover { color:var(--text); background:var(--panel); }
+  aside a.current { color:var(--text); background:var(--panel-2); font-weight:600; }
+  aside .extra { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  main { padding:28px 0 80px; min-width:0; max-width:820px; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 18px; letter-spacing:-.01em; }
+  h2 { font-size:24px; margin:40px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:18px; margin:26px 0 8px; }
+  p, ul, ol { margin:0 0 14px; }
+  li { margin:3px 0; }
+  .table-wrap { overflow-x:auto; margin:8px 0 18px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  img { max-width:100%; height:auto; display:block; margin:14px 0 20px; border-radius:12px; }
+  blockquote { margin:0 0 16px; padding:10px 16px; border-left:3px solid var(--red); background:#2a1d1a; border-radius:0 8px 8px 0; }
+  blockquote p:last-child { margin-bottom:0; }
+  .toc { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:0 0 24px; }
+  .toc p { margin:0 0 6px; color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .toc ul { margin:0; padding-left:18px; }
+  .source { margin-top:40px; font-size:14px; }
+  footer { border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+  footer .inner { max-width:1200px; margin:0 auto; padding:22px; }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns:1fr; gap:0; }
+    aside { position:static; max-height:none; padding:16px 0 0; border-bottom:1px solid var(--line); }
+    aside ul { display:flex; flex-wrap:wrap; gap:4px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="inner">
+  <a class="brand" href="/">Annita Control</a>
+  <a href="/docs/">Docs</a>
+  <a href="/docs/bill-of-materials/">Parts</a>
+  <a href="https://github.com/gustojvalle/controls_app" rel="noopener">App</a>
+  <a class="try" href="/simulator">Try the simulator</a>
+</div></header>
+<div class="layout">
+  <aside>
+    <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/disclaimer/">Disclaimer</a></li><li><a class="current" href="/docs/architecture/">Architecture</a></li><li><a href="/docs/hardware/">Hardware</a></li><li><a href="/docs/bill-of-materials/">Bill of materials</a></li><li><a href="/docs/pump-control/">Pump control</a></li><li><a href="/docs/profiles/">Profiles</a></li><li><a href="/docs/ble-protocol/">Bluetooth protocol</a></li><li><a href="/docs/simulator/">Simulator</a></li><li><a href="/docs/development/">Development</a></li></ul>
+    <div class="extra"><ul>
+      <li><a href="/simulator">Simulator</a></li>
+      <li><a href="https://github.com/gustojvalle/controls_app" rel="noopener">Tablet app (repo)</a></li>
+    </ul></div>
+  </aside>
+  <main>
+<h1 id="architecture">Architecture</h1><nav class="toc"><p>On this page</p><ul><li><a href="#crates">Crates</a></li><li><a href="#the-hardware-boundary-machineio">The hardware boundary: MachineIo</a></li><li><a href="#the-control-loop">The control loop</a></li><li><a href="#one-control-step-while-brewing">One control step while brewing</a></li><li><a href="#shot-states">Shot states</a></li><li><a href="#bluetooth-protocol-code">Bluetooth protocol code</a></li><li><a href="#profile-storage">Profile storage</a></li><li><a href="#time">Time</a></li></ul></nav>
+<h2 id="crates">Crates</h2>
+<div class="table-wrap"><table><thead><tr><th>Folder</th><th>Crate</th><th>Runs on</th><th>What it is</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/gustojvalle/annita_rustuino/tree/main/core"><code>core/</code></a></td><td><code>annita-core</code></td><td>ESP32, computer, browser</td><td>All the control logic, with no hardware dependencies</td></tr>
+<tr><td><a href="https://github.com/gustojvalle/annita_rustuino/tree/main/src"><code>src/</code></a></td><td><code>esp-wifi-standard</code></td><td>ESP32</td><td>The firmware: drivers, Bluetooth, flash storage, main loop</td></tr>
+<tr><td><a href="https://github.com/gustojvalle/annita_rustuino/tree/main/simulator"><code>simulator/</code></a></td><td><code>annita-sim</code></td><td>computer</td><td>A modelled machine plus an HTTP server and UI</td></tr>
+<tr><td><a href="https://github.com/gustojvalle/annita_rustuino/tree/main/simulator/wasm"><code>simulator/wasm/</code></a></td><td><code>annita-sim-wasm</code></td><td>browser</td><td>The simulator compiled to WebAssembly for the website</td></tr>
+<tr><td><a href="https://github.com/gustojvalle/annita_rustuino/tree/main/site"><code>site/</code></a></td><td>—</td><td>—</td><td>The website (static files)</td></tr>
+</tbody></table></div>
+<p>The firmware and the simulator are two different ways of plugging hardware into
+the same <code>annita-core</code>. Nothing in <code>core</code> knows which one it is talking to.
+The tablet app is a separate repository,
+<a href="https://github.com/gustojvalle/controls_app">controls_app</a>.</p>
+<p><img loading="lazy" src="/docs/diagrams/system.svg" alt="How the parts fit together" /></p>
+<h2 id="the-hardware-boundary-machineio">The hardware boundary: <code>MachineIo</code></h2>
+<p>The control logic only reaches the machine through one trait,
+<a href="https://github.com/gustojvalle/annita_rustuino/blob/main/core/src/io.rs"><code>core/src/io.rs</code></a>:</p>
+<pre><code class="language-rust">pub trait MachineIo {
+    fn read_pressure(&amp;mut self) -&gt; Result&lt;f32&gt;;      // bar
+    fn read_boiler_temp(&amp;mut self) -&gt; Result&lt;f32&gt;;   // °C
+    fn read_flow(&amp;mut self) -&gt; Result&lt;Flow&gt;;         // ml/s in and out
+    fn brew_switch(&amp;mut self) -&gt; bool;
+    fn set_pump_power(&amp;mut self, power: u8);         // 0..=100
+    fn set_valve(&amp;mut self, open: bool);             // true: water to the group
+    fn pump_clicks_per_second(&amp;mut self) -&gt; i32;     // measured since last call
+}
+</code></pre>
+<ul>
+<li><strong>Firmware:</strong> <code>BoardIo</code> in <a href="https://github.com/gustojvalle/annita_rustuino/blob/main/src/board_io.rs"><code>src/board_io.rs</code></a> maps each
+call to a driver: the sensors in <a href="https://github.com/gustojvalle/annita_rustuino/tree/main/src/sensors"><code>src/sensors/</code></a>, the PSM
+pump driver in <a href="https://github.com/gustojvalle/annita_rustuino/blob/main/src/actuators/psm.rs"><code>src/actuators/psm.rs</code></a> and the
+valve pin in <a href="https://github.com/gustojvalle/annita_rustuino/blob/main/src/board/board.rs"><code>src/board/board.rs</code></a>.</li>
+<li><strong>Simulator:</strong> <code>Machine</code> in
+<a href="https://github.com/gustojvalle/annita_rustuino/blob/main/simulator/src/machine.rs"><code>simulator/src/machine.rs</code></a> implements the same
+trait on top of a physics model.</li>
+</ul>
+<h2 id="the-control-loop">The control loop</h2>
+<p>The firmware's <code>main</code> (<a href="https://github.com/gustojvalle/annita_rustuino/blob/main/src/main.rs"><code>src/main.rs</code></a>) sets up the board, loads
+the saved profile from flash and starts Bluetooth. It then loops every
+<code>TICK_PERIOD</code> (250 ms):</p>
+<ol>
+<li>Apply any profile upload that arrived over Bluetooth.</li>
+<li>Apply any start/stop command from the app.</li>
+<li><code>Controller::tick</code>: read the brew switch, run one control step, and return a
+snapshot when one should be published.</li>
+<li>Notify the snapshot on the <code>snapshot_state</code> characteristic.</li>
+</ol>
+<p><img loading="lazy" src="/docs/diagrams/control-loop.svg" alt="The main loop and the Bluetooth thread" /></p>
+<p>The Bluetooth callbacks run on another thread. They never touch the controller;
+they only queue the bytes they receive, and the main loop picks them up between
+ticks. This keeps the controller single-threaded and keeps Bluetooth responsive
+during a shot.</p>
+<p>250 ms is the floor because of the MAX6675 thermocouple chip: reading it more
+often restarts its conversion, and the temperature stops updating.</p>
+<h2 id="one-control-step-while-brewing">One control step while brewing</h2>
+<p><code>Controller::brew_step</code> in <a href="https://github.com/gustojvalle/annita_rustuino/blob/main/core/src/shot.rs"><code>core/src/shot.rs</code></a>:</p>
+<ol>
+<li>Read the sensors into an <code>EspressoStateSnapshot</code>
+(<a href="https://github.com/gustojvalle/annita_rustuino/blob/main/core/src/snapshot.rs"><code>core/src/snapshot.rs</code></a>). This includes
+pressure, temperature and flow, plus the pump flow worked out from the
+measured click rate and the pump model. A failed sensor read aborts the shot.</li>
+<li>Add up the weight in the cup (from the exit flow) and the water pumped.</li>
+<li>Ask the <code>ProfileRunner</code> (<a href="https://github.com/gustojvalle/annita_rustuino/blob/main/core/src/profile.rs"><code>core/src/profile.rs</code></a>)
+for the current setpoint: a pressure or a flow target, plus a limit on the
+other quantity. When the profile is done, the shot ends.</li>
+<li>Turn the setpoint into a pump power with the pressure or flow controller
+(<a href="https://github.com/gustojvalle/annita_rustuino/blob/main/core/src/pump.rs"><code>core/src/pump.rs</code></a>, see
+<a href="/docs/pump-control/">pump-control.md</a>).</li>
+<li>Set the pump, and publish the snapshot.</li>
+</ol>
+<h2 id="shot-states">Shot states</h2>
+<p><img loading="lazy" src="/docs/diagrams/shot-states.svg" alt="Shot states" /></p>
+<div class="table-wrap"><table><thead><tr><th>State</th><th>Meaning</th><th>Leaves when</th></tr></thead><tbody>
+<tr><td><code>idle</code></td><td>Nothing brewing; a snapshot is published every second</td><td>The brew switch turns on, or the app sends start</td></tr>
+<tr><td><code>brewing</code></td><td>The profile is running; a snapshot is published every tick</td><td>The shot is stopped, the profile ends, or a sensor fails</td></tr>
+<tr><td><code>finished</code></td><td>Stopped or done while the brew switch is still on</td><td>The switch turns off</td></tr>
+<tr><td><code>aborted</code></td><td>A sensor failed mid-shot</td><td>The switch turns off</td></tr>
+</tbody></table></div>
+<p>Every way out of <code>brewing</code> switches the pump off and releases the three-way
+valve, which vents the group to the drip tray. The controller is the only code
+that moves the valve.</p>
+<p>A shot can start from the brew switch or from the app. The rules for mixing the
+two are in <a href="/docs/ble-protocol/#starting-and-stopping-a-shot-shot_control">ble-protocol.md</a>.
+In short, a hand on the machine always wins.</p>
+<h2 id="bluetooth-protocol-code">Bluetooth protocol code</h2>
+<p><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/core/src/ble_protocol.rs"><code>core/src/ble_protocol.rs</code></a> holds everything
+about the protocol that isn't the radio:</p>
+<ul>
+<li>chunk reassembly for profile uploads (<code>ChunkAssembler</code>)</li>
+<li>parsing and validating profiles and commands</li>
+<li>the status replies (<code>ProfileStatus</code>, <code>ControlStatus</code>)</li>
+</ul>
+<p>The firmware and the simulator both call the same <code>apply_profile_upload</code> and
+<code>apply_shot_command</code>, so they behave identically.</p>
+<h2 id="profile-storage">Profile storage</h2>
+<p><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/src/storage.rs"><code>src/storage.rs</code></a> keeps the active profile in NVS flash,
+under the namespace <code>annita</code> and the key <code>profile</code>. On boot the firmware loads
+it, falling back to "Classic 9 bar" if it is missing or no longer valid. If
+flash storage fails to start, uploads still work until the next reboot, and the
+upload status says the profile wasn't saved.</p>
+<h2 id="time">Time</h2>
+<p><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/core/src/clock.rs"><code>core/src/clock.rs</code></a> re-exports <code>Instant</code> and
+<code>SystemTime</code>: from <code>std</code> on the ESP32 and on a computer, and from <code>web-time</code> in
+the browser, where the <code>std</code> clock panics.</p>
+
+    <p class="source"><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/docs/architecture.md" rel="noopener">View this page's source</a></p>
+  </main>
+</div>
+<footer><div class="inner">
+  Everything you do with this project is at your own risk; the authors accept no liability for any damage.
+  <a href="/docs/disclaimer/">Read the disclaimer</a>.
+</div></footer>
+</body>
+</html>

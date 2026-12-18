@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulator · Annita Control</title>
+<style>
+  :root { --bg:#17120f; --panel:#221b16; --panel-2:#2b231d; --line:#3a2f27; --text:#f1e7dd;
+    --muted:#a8988a; --accent:#d9a066; --red:#e0675a; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.88em; }
+  :not(pre) > code { background:var(--panel-2); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px;
+    overflow-x:auto; line-height:1.45; }
+  header { position:sticky; top:0; z-index:10; background:rgba(23,18,15,.94); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line); }
+  header .inner { max-width:1200px; margin:0 auto; padding:10px 22px; display:flex; gap:18px; align-items:center;
+    font-size:14px; white-space:nowrap; overflow-x:auto; }
+  header .brand { font-weight:700; color:var(--text); text-decoration:none; margin-right:auto; }
+  header a { color:var(--muted); text-decoration:none; }
+  header a:hover { color:var(--text); }
+  header .try { color:var(--bg); background:var(--accent); padding:5px 12px; border-radius:999px; font-weight:600; }
+  .layout { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:230px minmax(0,1fr); gap:40px; padding:0 22px; }
+  aside { position:sticky; top:60px; align-self:start; padding:28px 0; max-height:calc(100vh - 60px); overflow-y:auto; }
+  aside ul { list-style:none; margin:0; padding:0; }
+  aside a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:15px; }
+  aside a:hover { color:var(--text); background:var(--panel); }
+  aside a.current { color:var(--text); background:var(--panel-2); font-weight:600; }
+  aside .extra { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  main { padding:28px 0 80px; min-width:0; max-width:820px; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 18px; letter-spacing:-.01em; }
+  h2 { font-size:24px; margin:40px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:18px; margin:26px 0 8px; }
+  p, ul, ol { margin:0 0 14px; }
+  li { margin:3px 0; }
+  .table-wrap { overflow-x:auto; margin:8px 0 18px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  img { max-width:100%; height:auto; display:block; margin:14px 0 20px; border-radius:12px; }
+  blockquote { margin:0 0 16px; padding:10px 16px; border-left:3px solid var(--red); background:#2a1d1a; border-radius:0 8px 8px 0; }
+  blockquote p:last-child { margin-bottom:0; }
+  .toc { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:0 0 24px; }
+  .toc p { margin:0 0 6px; color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .toc ul { margin:0; padding-left:18px; }
+  .source { margin-top:40px; font-size:14px; }
+  footer { border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+  footer .inner { max-width:1200px; margin:0 auto; padding:22px; }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns:1fr; gap:0; }
+    aside { position:static; max-height:none; padding:16px 0 0; border-bottom:1px solid var(--line); }
+    aside ul { display:flex; flex-wrap:wrap; gap:4px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="inner">
+  <a class="brand" href="/">Annita Control</a>
+  <a href="/docs/">Docs</a>
+  <a href="/docs/bill-of-materials/">Parts</a>
+  <a href="https://github.com/gustojvalle/controls_app" rel="noopener">App</a>
+  <a class="try" href="/simulator">Try the simulator</a>
+</div></header>
+<div class="layout">
+  <aside>
+    <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/disclaimer/">Disclaimer</a></li><li><a href="/docs/architecture/">Architecture</a></li><li><a href="/docs/hardware/">Hardware</a></li><li><a href="/docs/bill-of-materials/">Bill of materials</a></li><li><a href="/docs/pump-control/">Pump control</a></li><li><a href="/docs/profiles/">Profiles</a></li><li><a href="/docs/ble-protocol/">Bluetooth protocol</a></li><li><a class="current" href="/docs/simulator/">Simulator</a></li><li><a href="/docs/development/">Development</a></li></ul>
+    <div class="extra"><ul>
+      <li><a href="/simulator">Simulator</a></li>
+      <li><a href="https://github.com/gustojvalle/controls_app" rel="noopener">Tablet app (repo)</a></li>
+    </ul></div>
+  </aside>
+  <main>
+<h1 id="simulator">Simulator</h1><nav class="toc"><p>On this page</p><ul><li><a href="#running-it">Running it</a></li><li><a href="#the-ui">The UI</a></li><li><a href="#what-the-model-covers">What the model covers</a></li><li><a href="#http-api">HTTP API</a></li><li><a href="#the-apps-dev-mode">The app's dev mode</a></li><li><a href="#the-browser-build">The browser build</a></li></ul></nav>
+<p>The simulator runs the firmware's control code, <code>annita-core</code> unchanged,
+against a modelled espresso machine. You can pull shots, change the grind and
+the profile, and break sensors, all without hardware.</p>
+<p>It runs in two places:</p>
+<ul>
+<li><strong>On your computer</strong> (<code>simulator/</code>): a program with a web UI, which also
+stands in for the machine when the app is in dev mode.</li>
+<li><strong>In the browser</strong> (<code>simulator/wasm/</code>): the same simulator compiled to
+WebAssembly, on the project website. Nothing is sent anywhere.</li>
+</ul>
+<h2 id="running-it">Running it</h2>
+<pre><code class="language-bash">cd simulator
+cargo run            # UI at http://localhost:8080 (PORT=9000 cargo run to change the port)
+cargo test           # model and controller tests
+</code></pre>
+<h2 id="the-ui">The UI</h2>
+<ul>
+<li><strong>Brew switch:</strong> stays on until you switch it off, like the machine's.</li>
+<li><strong>Grind:</strong> sets the puck resistance. Watch the pressure, the flow and the cup
+fill.</li>
+<li><strong>Profile:</strong> choose a preset, use the simple pressure and flow-limit sliders,
+or paste a profile as JSON. The chart draws the target as a dashed line, and
+the header shows the active phase.</li>
+<li><strong>Faults:</strong> disconnect the thermocouple or the pressure sensor, or remove
+the zero-cross signal.</li>
+<li><strong>Firmware log</strong>, and the exact JSON the app would receive over Bluetooth.</li>
+</ul>
+<h2 id="what-the-model-covers">What the model covers</h2>
+<p><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/simulator/src/machine.rs"><code>simulator/src/machine.rs</code></a> implements
+<code>MachineIo</code> (see <a href="/docs/architecture/#the-hardware-boundary-machineio">architecture.md</a>)
+on top of a physics model that steps every 10 ms. The controller runs on every
+25th step, which is the firmware's 250 ms.</p>
+<div class="table-wrap"><table><thead><tr><th>Part</th><th>How it's modelled</th></tr></thead><tbody>
+<tr><td>Pump</td><td>One stroke per 50 Hz mains cycle, chosen by the same pulse-skip accumulator as the PSM driver, with the volume per stroke from the <a href="/docs/pump-control/#the-pump-model">pump model</a></td></tr>
+<tr><td>Basket</td><td>20 ml of headspace fills before pressure builds; the system flexes 1 ml per bar</td></tr>
+<tr><td>Puck</td><td>Resistance from 1 (coarse) to 15 (fine) bar per ml/s, falling by up to 35 % as water passes</td></tr>
+<tr><td>Over-pressure valve</td><td>Opens at 11 bar</td></tr>
+<tr><td>Boiler</td><td>1000 W element switched by the machine's thermostat (92–96 °C), cooled by the incoming water and the room</td></tr>
+<tr><td>Sensors</td><td>Pressure noise of ±0.03 bar, 0.25 °C thermocouple steps, the placeholder pressure calibration</td></tr>
+</tbody></table></div>
+<p>The numbers are believable, not measured on an Anita. They are constants at
+the top of the file, so you can adjust them as you learn the real machine.</p>
+<p>The simulator can't check the ESP32 drivers themselves: interrupts, SPI, the
+ADC and the Bluetooth stack. Those need the board.</p>
+<h2 id="http-api">HTTP API</h2>
+<p>The UI uses these endpoints, and you can call them too:</p>
+<div class="table-wrap"><table><thead><tr><th>Request</th><th>Does</th></tr></thead><tbody>
+<tr><td><code>GET /api/state</code></td><td>Everything the UI draws, as JSON</td></tr>
+<tr><td><code>POST /api/control</code></td><td>JSON with any of the fields below</td></tr>
+</tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Effect</th></tr></thead><tbody>
+<tr><td><code>brew_switch</code></td><td><code>true</code> / <code>false</code></td></tr>
+<tr><td><code>grind</code></td><td>0 (coarse) to 1 (fine)</td></tr>
+<tr><td><code>fault_thermocouple</code>, <code>fault_pressure_sensor</code>, <code>fault_no_zero_cross</code></td><td><code>true</code> breaks that part</td></tr>
+<tr><td><code>boiler_temp</code></td><td>Sets the boiler temperature, e.g. 22 for a cold start</td></tr>
+<tr><td><code>new_shot</code></td><td>Empties the cup and clears the chart</td></tr>
+<tr><td><code>target_pressure</code>, <code>flow_restriction</code></td><td>Edit the one-phase "Simple" profile (bar, ml/s; 0 means no limit)</td></tr>
+<tr><td><code>preset</code></td><td>A preset's name</td></tr>
+<tr><td><code>profile</code></td><td>A full profile as JSON (see <a href="/docs/profiles/">profiles.md</a>)</td></tr>
+</tbody></table></div>
+<h2 id="the-apps-dev-mode">The app's dev mode</h2>
+<p>The simulator also emulates the firmware's Bluetooth characteristics over
+HTTP. The names, UUIDs, payloads and chunked uploads are the same as on the
+machine (see <a href="/docs/ble-protocol/">ble-protocol.md</a>). <code>&lt;id&gt;</code> is a characteristic's
+name or UUID:</p>
+<div class="table-wrap"><table><thead><tr><th>Bluetooth</th><th>Simulator</th></tr></thead><tbody>
+<tr><td>List the characteristics</td><td><code>GET /ble</code></td></tr>
+<tr><td>Read</td><td><code>GET /ble/&lt;id&gt;</code></td></tr>
+<tr><td>Write (with response, at most 512 bytes)</td><td><code>POST /ble/&lt;id&gt;</code>, with the raw bytes as the body</td></tr>
+<tr><td>Subscribe to notifications</td><td><code>GET /ble/&lt;id&gt;/notify</code>: Server-Sent Events, one <code>data:</code> line each</td></tr>
+</tbody></table></div>
+<p>The app (<a href="https://github.com/gustojvalle/controls_app">controls_app</a>) needs the
+simulator's address:</p>
+<div class="table-wrap"><table><thead><tr><th>Where the app runs</th><th>Address</th></tr></thead><tbody>
+<tr><td>macOS desktop</td><td><code>http://localhost:8080</code></td></tr>
+<tr><td>Android emulator</td><td><code>http://10.0.2.2:8080</code></td></tr>
+<tr><td>A real tablet</td><td>Start the simulator with <code>cargo run -- --lan</code> and use the computer's IP address</td></tr>
+</tbody></table></div>
+<p><code>--lan</code> opens the simulator to the whole network with no password, so only use
+it on a network you trust.</p>
+<h2 id="the-browser-build">The browser build</h2>
+<p><a href="https://github.com/gustojvalle/annita_rustuino/tree/main/simulator/wasm"><code>simulator/wasm/</code></a> wraps the simulator's <code>World</code> for
+JavaScript with <code>wasm-bindgen</code>: <code>advance(ms)</code>, <code>state()</code>, <code>control(json)</code>,
+<code>ble_write(name, bytes)</code> and <code>ble_read(name)</code>. The website's simulator page is
+the desktop UI with this build in place of the HTTP server. See
+<a href="/docs/development/#the-website">development.md</a> for building it.</p>
+
+    <p class="source"><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/docs/simulator.md" rel="noopener">View this page's source</a></p>
+  </main>
+</div>
+<footer><div class="inner">
+  Everything you do with this project is at your own risk; the authors accept no liability for any damage.
+  <a href="/docs/disclaimer/">Read the disclaimer</a>.
+</div></footer>
+</body>
+</html>

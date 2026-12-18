@@ -1,7 +1,7 @@
 //! The firmware's BLE characteristics, emulated for the app's dev mode.
 //!
 //! Same names, UUIDs, payloads and behaviour as the real machine (see
-//! docs/BLE_PROTOCOL.md); only the transport differs (HTTP + Server-Sent
+//! docs/ble-protocol.md); only the transport differs (HTTP + Server-Sent
 //! Events instead of BLE), so the app can swap one for the other.
 
 use std::collections::VecDeque;

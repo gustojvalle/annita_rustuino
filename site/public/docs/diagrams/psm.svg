@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" role="img" aria-label="Pulse skipping at 40 percent power: over ten mains cycles an accumulator adds 40 each cycle and fires the triac when it reaches 100, giving four full strokes spread evenly.">
+<title>Pulse skipping at 40 percent power: over ten mains cycles an accumulator adds 40 each cycle and fires the triac when it reaches 100, giving four full strokes spread evenly.</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a8988a"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9a066"/></marker></defs>
+<style>
+  .bg{fill:#221b16}
+  .box{fill:#2b231d;stroke:#4a3d33;stroke-width:1.5}
+  .core{fill:#3a2b1d;stroke:#d9a066;stroke-width:1.5}
+  .mains{fill:none;stroke:#e0675a;stroke-width:1.5;stroke-dasharray:6 5}
+  .hot{fill:#3a221d;stroke:#e0675a;stroke-width:1.5}
+  .ok{fill:#24332a;stroke:#6cc28b;stroke-width:1.5}
+  .t{fill:#f1e7dd;font:600 15px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .s{fill:#a8988a;font:13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .m{fill:#d9a066;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
+  .r{fill:#e0675a;font:600 13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .g{fill:#6cc28b;font:600 13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .l{stroke:#a8988a;stroke-width:1.5;fill:none}
+  .la{stroke:#d9a066;stroke-width:2;fill:none}
+  .grid{stroke:#3a2f27;stroke-width:1}
+</style>
+<rect class="bg" x="0" y="0" width="900" height="400" rx="12"/>
+<polyline class="l" points="95.0,120.0 97.0,113.0 98.9,106.1 100.8,99.6 102.8,93.5 104.8,88.2 106.7,83.6 108.7,79.9 110.6,77.2 112.5,75.6 114.5,75.0 116.5,75.6 118.4,77.2 120.3,79.9 122.3,83.6 124.2,88.2 126.2,93.5 128.2,99.6 130.1,106.1 132.1,113.0 134.0,120.0 135.9,127.0 137.9,133.9 139.8,140.4 141.8,146.5 143.8,151.8 145.7,156.4 147.7,160.1 149.6,162.8 151.6,164.4 153.5,165.0 155.4,164.4 157.4,162.8 159.3,160.1 161.3,156.4 163.2,151.8 165.2,146.5 167.2,140.4 169.1,133.9 171.1,127.0 173.0,120.0 174.9,113.0 176.9,106.1 178.8,99.6 180.8,93.5 182.8,88.2 184.7,83.6 186.7,79.9 188.6,77.2 190.6,75.6 192.5,75.0 194.4,75.6 196.4,77.2 198.3,79.9 200.3,83.6 202.2,88.2 204.2,93.5 206.2,99.6 208.1,106.1 210.1,113.0 212.0,120.0 213.9,127.0 215.9,133.9 217.8,140.4 219.8,146.5 221.8,151.8 223.7,156.4 225.7,160.1 227.6,162.8 229.6,164.4 231.5,165.0 233.4,164.4 235.4,162.8 237.3,160.1 239.3,156.4 241.2,151.8 243.2,146.5 245.2,140.4 247.1,133.9 249.1,127.0 251.0,120.0 252.9,113.0 254.9,106.1 256.9,99.6 258.8,93.5 260.8,88.2 262.7,83.6 264.6,79.9 266.6,77.2 268.6,75.6 270.5,75.0 272.4,75.6 274.4,77.2 276.4,79.9 278.3,83.6 280.2,88.2 282.2,93.5 284.1,99.6 286.1,106.1 288.1,113.0 290.0,120.0 291.9,127.0 293.9,133.9 295.9,140.4 297.8,146.5 299.8,151.8 301.7,156.4 303.6,160.1 305.6,162.8 307.6,164.4 309.5,165.0 311.4,164.4 313.4,162.8 315.4,160.1 317.3,156.4 319.2,151.8 321.2,146.5 323.1,140.4 325.1,133.9 327.1,127.0 329.0,120.0 330.9,113.0 332.9,106.1 334.9,99.6 336.8,93.5 338.8,88.2 340.7,83.6 342.6,79.9 344.6,77.2 346.6,75.6 348.5,75.0 350.4,75.6 352.4,77.2 354.4,79.9 356.3,83.6 358.2,88.2 360.2,93.5 362.1,99.6 364.1,106.1 366.1,113.0 368.0,120.0 369.9,127.0 371.9,133.9 373.9,140.4 375.8,146.5 377.8,151.8 379.7,156.4 381.6,160.1 383.6,162.8 385.6,164.4 387.5,165.0 389.4,164.4 391.4,162.8 393.4,160.1 395.3,156.4 397.2,151.8 399.2,146.5 401.1,140.4 403.1,133.9 405.1,127.0 407.0,120.0 408.9,113.0 410.9,106.1 412.9,99.6 414.8,93.5 416.8,88.2 418.7,83.6 420.6,79.9 422.6,77.2 424.6,75.6 426.5,75.0 428.4,75.6 430.4,77.2 432.4,79.9 434.3,83.6 436.2,88.2 438.2,93.5 440.1,99.6 442.1,106.1 444.1,113.0 446.0,120.0 447.9,127.0 449.9,133.9 451.9,140.4 453.8,146.5 455.8,151.8 457.7,156.4 459.6,160.1 461.6,162.8 463.6,164.4 465.5,165.0 467.4,164.4 469.4,162.8 471.4,160.1 473.3,156.4 475.2,151.8 477.2,146.5 479.1,140.4 481.1,133.9 483.1,127.0 485.0,120.0 486.9,113.0 488.9,106.1 490.9,99.6 492.8,93.5 494.8,88.2 496.7,83.6 498.6,79.9 500.6,77.2 502.6,75.6 504.5,75.0 506.4,75.6 508.4,77.2 510.4,79.9 512.3,83.6 514.2,88.2 516.2,93.5 518.1,99.6 520.1,106.1 522.0,113.0 524.0,120.0 526.0,127.0 527.9,133.9 529.9,140.4 531.8,146.5 533.8,151.8 535.7,156.4 537.6,160.1 539.6,162.8 541.5,164.4 543.5,165.0 545.5,164.4 547.4,162.8 549.4,160.1 551.3,156.4 553.2,151.8 555.2,146.5 557.1,140.4 559.1,133.9 561.0,127.0 563.0,120.0 565.0,113.0 566.9,106.1 568.9,99.6 570.8,93.5 572.8,88.2 574.7,83.6 576.6,79.9 578.6,77.2 580.5,75.6 582.5,75.0 584.5,75.6 586.4,77.2 588.4,79.9 590.3,83.6 592.2,88.2 594.2,93.5 596.1,99.6 598.1,106.1 600.0,113.0 602.0,120.0 604.0,127.0 605.9,133.9 607.9,140.4 609.8,146.5 611.8,151.8 613.7,156.4 615.6,160.1 617.6,162.8 619.5,164.4 621.5,165.0 623.5,164.4 625.4,162.8 627.4,160.1 629.3,156.4 631.2,151.8 633.2,146.5 635.1,140.4 637.1,133.9 639.0,127.0 641.0,120.0 643.0,113.0 644.9,106.1 646.9,99.6 648.8,93.5 650.8,88.2 652.7,83.6 654.6,79.9 656.6,77.2 658.5,75.6 660.5,75.0 662.5,75.6 664.4,77.2 666.4,79.9 668.3,83.6 670.2,88.2 672.2,93.5 674.1,99.6 676.1,106.1 678.0,113.0 680.0,120.0 682.0,127.0 683.9,133.9 685.9,140.4 687.8,146.5 689.8,151.8 691.7,156.4 693.6,160.1 695.6,162.8 697.5,164.4 699.5,165.0 701.5,164.4 703.4,162.8 705.4,160.1 707.3,156.4 709.2,151.8 711.2,146.5 713.1,140.4 715.1,133.9 717.0,127.0 719.0,120.0 721.0,113.0 722.9,106.1 724.9,99.6 726.8,93.5 728.8,88.2 730.7,83.6 732.6,79.9 734.6,77.2 736.5,75.6 738.5,75.0 740.5,75.6 742.4,77.2 744.4,79.9 746.3,83.6 748.2,88.2 750.2,93.5 752.1,99.6 754.1,106.1 756.0,113.0 758.0,120.0 760.0,127.0 761.9,133.9 763.9,140.4 765.8,146.5 767.8,151.8 769.7,156.4 771.6,160.1 773.6,162.8 775.5,164.4 777.5,165.0 779.5,164.4 781.4,162.8 783.4,160.1 785.3,156.4 787.2,151.8 789.2,146.5 791.1,140.4 793.1,133.9 795.0,127.0 797.0,120.0 799.0,113.0 800.9,106.1 802.9,99.6 804.8,93.5 806.8,88.2 808.7,83.6 810.6,79.9 812.6,77.2 814.5,75.6 816.5,75.0 818.5,75.6 820.4,77.2 822.4,79.9 824.3,83.6 826.2,88.2 828.2,93.5 830.1,99.6 832.1,106.1 834.0,113.0 836.0,120.0 838.0,127.0 839.9,133.9 841.9,140.4 843.8,146.5 845.8,151.8 847.7,156.4 849.6,160.1 851.6,162.8 853.5,164.4 855.5,165.0 857.5,164.4 859.4,162.8 861.4,160.1 863.3,156.4 865.2,151.8 867.2,146.5 869.1,140.4 871.1,133.9 873.0,127.0 875.0,120.0"/>
+<text class="t" x="95" y="48" text-anchor="start">Mains (50 Hz): one possible pump stroke per cycle</text>
+<line class="grid" x1="95" y1="70" x2="95" y2="330"/>
+<rect class="box" x="103" y="200" width="62" height="40" rx="6"/>
+<text class="s" x="134.0" y="225" text-anchor="middle">skip</text>
+<text class="m" x="134.0" y="275" text-anchor="middle">40</text>
+<text class="m" x="134.0" y="300" text-anchor="middle">→ 40</text>
+<line class="grid" x1="173" y1="70" x2="173" y2="330"/>
+<rect class="box" x="181" y="200" width="62" height="40" rx="6"/>
+<text class="s" x="212.0" y="225" text-anchor="middle">skip</text>
+<text class="m" x="212.0" y="275" text-anchor="middle">80</text>
+<text class="m" x="212.0" y="300" text-anchor="middle">→ 80</text>
+<line class="grid" x1="251" y1="70" x2="251" y2="330"/>
+<rect x="257" y="70" width="66" height="100" rx="6" fill="#d9a066" fill-opacity="0.18"/>
+<rect class="core" x="259" y="200" width="62" height="40" rx="6"/>
+<text class="g" x="290.0" y="225" text-anchor="middle">stroke</text>
+<text class="m" x="290.0" y="275" text-anchor="middle">120</text>
+<text class="m" x="290.0" y="300" text-anchor="middle">→ 20</text>
+<line class="grid" x1="329" y1="70" x2="329" y2="330"/>
+<rect class="box" x="337" y="200" width="62" height="40" rx="6"/>
+<text class="s" x="368.0" y="225" text-anchor="middle">skip</text>
+<text class="m" x="368.0" y="275" text-anchor="middle">60</text>
+<text class="m" x="368.0" y="300" text-anchor="middle">→ 60</text>
+<line class="grid" x1="407" y1="70" x2="407" y2="330"/>
+<rect x="413" y="70" width="66" height="100" rx="6" fill="#d9a066" fill-opacity="0.18"/>
+<rect class="core" x="415" y="200" width="62" height="40" rx="6"/>
+<text class="g" x="446.0" y="225" text-anchor="middle">stroke</text>
+<text class="m" x="446.0" y="275" text-anchor="middle">100</text>
+<text class="m" x="446.0" y="300" text-anchor="middle">→ 0</text>
+<line class="grid" x1="485" y1="70" x2="485" y2="330"/>
+<rect class="box" x="493" y="200" width="62" height="40" rx="6"/>
+<text class="s" x="524.0" y="225" text-anchor="middle">skip</text>
+<text class="m" x="524.0" y="275" text-anchor="middle">40</text>
+<text class="m" x="524.0" y="300" text-anchor="middle">→ 40</text>
+<line class="grid" x1="563" y1="70" x2="563" y2="330"/>
+<rect class="box" x="571" y="200" width="62" height="40" rx="6"/>
+<text class="s" x="602.0" y="225" text-anchor="middle">skip</text>
+<text class="m" x="602.0" y="275" text-anchor="middle">80</text>
+<text class="m" x="602.0" y="300" text-anchor="middle">→ 80</text>
+<line class="grid" x1="641" y1="70" x2="641" y2="330"/>
+<rect x="647" y="70" width="66" height="100" rx="6" fill="#d9a066" fill-opacity="0.18"/>
+<rect class="core" x="649" y="200" width="62" height="40" rx="6"/>
+<text class="g" x="680.0" y="225" text-anchor="middle">stroke</text>
+<text class="m" x="680.0" y="275" text-anchor="middle">120</text>
+<text class="m" x="680.0" y="300" text-anchor="middle">→ 20</text>
+<line class="grid" x1="719" y1="70" x2="719" y2="330"/>
+<rect class="box" x="727" y="200" width="62" height="40" rx="6"/>
+<text class="s" x="758.0" y="225" text-anchor="middle">skip</text>
+<text class="m" x="758.0" y="275" text-anchor="middle">60</text>
+<text class="m" x="758.0" y="300" text-anchor="middle">→ 60</text>
+<line class="grid" x1="797" y1="70" x2="797" y2="330"/>
+<rect x="803" y="70" width="66" height="100" rx="6" fill="#d9a066" fill-opacity="0.18"/>
+<rect class="core" x="805" y="200" width="62" height="40" rx="6"/>
+<text class="g" x="836.0" y="225" text-anchor="middle">stroke</text>
+<text class="m" x="836.0" y="275" text-anchor="middle">100</text>
+<text class="m" x="836.0" y="300" text-anchor="middle">→ 0</text>
+<text class="s" x="85" y="225" text-anchor="end">triac</text>
+<text class="s" x="85" y="275" text-anchor="end">acc + 40</text>
+<text class="s" x="85" y="300" text-anchor="end">kept</text>
+<text class="s" x="95" y="360" text-anchor="start">Power 40 %: each cycle adds 40 to the accumulator; at 100 or more the triac fires and 100 is taken off.</text>
+<text class="s" x="95" y="380" text-anchor="start">4 strokes in 10 cycles, spread evenly, and every stroke is a full stroke.</text>
+</svg>

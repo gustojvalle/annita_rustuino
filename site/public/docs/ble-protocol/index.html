@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluetooth protocol · Annita Control</title>
+<style>
+  :root { --bg:#17120f; --panel:#221b16; --panel-2:#2b231d; --line:#3a2f27; --text:#f1e7dd;
+    --muted:#a8988a; --accent:#d9a066; --red:#e0675a; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.88em; }
+  :not(pre) > code { background:var(--panel-2); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px;
+    overflow-x:auto; line-height:1.45; }
+  header { position:sticky; top:0; z-index:10; background:rgba(23,18,15,.94); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line); }
+  header .inner { max-width:1200px; margin:0 auto; padding:10px 22px; display:flex; gap:18px; align-items:center;
+    font-size:14px; white-space:nowrap; overflow-x:auto; }
+  header .brand { font-weight:700; color:var(--text); text-decoration:none; margin-right:auto; }
+  header a { color:var(--muted); text-decoration:none; }
+  header a:hover { color:var(--text); }
+  header .try { color:var(--bg); background:var(--accent); padding:5px 12px; border-radius:999px; font-weight:600; }
+  .layout { max-width:1200px; margin:0 auto; display:grid; grid-template-columns:230px minmax(0,1fr); gap:40px; padding:0 22px; }
+  aside { position:sticky; top:60px; align-self:start; padding:28px 0; max-height:calc(100vh - 60px); overflow-y:auto; }
+  aside ul { list-style:none; margin:0; padding:0; }
+  aside a { display:block; padding:5px 10px; border-radius:6px; color:var(--muted); text-decoration:none; font-size:15px; }
+  aside a:hover { color:var(--text); background:var(--panel); }
+  aside a.current { color:var(--text); background:var(--panel-2); font-weight:600; }
+  aside .extra { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  main { padding:28px 0 80px; min-width:0; max-width:820px; }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 18px; letter-spacing:-.01em; }
+  h2 { font-size:24px; margin:40px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:18px; margin:26px 0 8px; }
+  p, ul, ol { margin:0 0 14px; }
+  li { margin:3px 0; }
+  .table-wrap { overflow-x:auto; margin:8px 0 18px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  img { max-width:100%; height:auto; display:block; margin:14px 0 20px; border-radius:12px; }
+  blockquote { margin:0 0 16px; padding:10px 16px; border-left:3px solid var(--red); background:#2a1d1a; border-radius:0 8px 8px 0; }
+  blockquote p:last-child { margin-bottom:0; }
+  .toc { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:0 0 24px; }
+  .toc p { margin:0 0 6px; color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .toc ul { margin:0; padding-left:18px; }
+  .source { margin-top:40px; font-size:14px; }
+  footer { border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+  footer .inner { max-width:1200px; margin:0 auto; padding:22px; }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns:1fr; gap:0; }
+    aside { position:static; max-height:none; padding:16px 0 0; border-bottom:1px solid var(--line); }
+    aside ul { display:flex; flex-wrap:wrap; gap:4px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="inner">
+  <a class="brand" href="/">Annita Control</a>
+  <a href="/docs/">Docs</a>
+  <a href="/docs/bill-of-materials/">Parts</a>
+  <a href="https://github.com/gustojvalle/controls_app" rel="noopener">App</a>
+  <a class="try" href="/simulator">Try the simulator</a>
+</div></header>
+<div class="layout">
+  <aside>
+    <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/disclaimer/">Disclaimer</a></li><li><a href="/docs/architecture/">Architecture</a></li><li><a href="/docs/hardware/">Hardware</a></li><li><a href="/docs/bill-of-materials/">Bill of materials</a></li><li><a href="/docs/pump-control/">Pump control</a></li><li><a href="/docs/profiles/">Profiles</a></li><li><a class="current" href="/docs/ble-protocol/">Bluetooth protocol</a></li><li><a href="/docs/simulator/">Simulator</a></li><li><a href="/docs/development/">Development</a></li></ul>
+    <div class="extra"><ul>
+      <li><a href="/simulator">Simulator</a></li>
+      <li><a href="https://github.com/gustojvalle/controls_app" rel="noopener">Tablet app (repo)</a></li>
+    </ul></div>
+  </aside>
+  <main>
+<h1 id="bluetooth-protocol">Bluetooth protocol</h1><nav class="toc"><p>On this page</p><ul><li><a href="#snapshot-snapshot_state">Snapshot (snapshot_state)</a></li><li><a href="#uploading-a-profile-shot_profile">Uploading a profile (shot_profile)</a></li><li><a href="#starting-and-stopping-a-shot-shot_control">Starting and stopping a shot (shot_control)</a></li><li><a href="#profile-json">Profile JSON</a></li><li><a href="#machine-configuration-machine_configuration">Machine configuration (machine_configuration)</a></li></ul></nav>
+<p>How the tablet app (<a href="https://github.com/gustojvalle/controls_app">controls_app</a>)
+and the firmware talk. The simulator serves the same protocol over HTTP for the
+app's dev mode (see <a href="/docs/simulator/#the-apps-dev-mode">simulator.md</a>).</p>
+<p>The machine advertises as <strong><code>Annita</code></strong>. Connect, request an MTU of 517, then use
+the characteristics below. All payloads are UTF-8 JSON.</p>
+<div class="table-wrap"><table><thead><tr><th>Service</th><th>Characteristic</th><th>Name</th><th>Access</th><th>Payload</th></tr></thead><tbody>
+<tr><td><code>02550882-1f94-4b1e-a448-e2f7691ac386</code></td><td><code>799f64c7-362b-44b9-9413-2d2ee8e5a784</code></td><td><code>snapshot_state</code></td><td>read, notify</td><td>Snapshot</td></tr>
+<tr><td><code>497b30e0-c4be-4bca-8a38-cc74e84cd4ce</code></td><td><code>e0caff18-2598-4bac-86f7-50b06c3478a6</code></td><td><code>shot_profile</code></td><td>write, read, notify</td><td>write: profile in chunks; read/notify: ProfileStatus</td></tr>
+<tr><td><code>497b30e0-c4be-4bca-8a38-cc74e84cd4ce</code></td><td><code>c43b872a-86ad-49c4-b0e1-f13b0a5e77a5</code></td><td><code>shot_control</code></td><td>write, read, notify</td><td>write: <code>{"command":"start"}</code> or <code>{"command":"stop"}</code>; read/notify: ControlStatus</td></tr>
+<tr><td><code>497b30e0-c4be-4bca-8a38-cc74e84cd4ce</code></td><td><code>35124b97-6292-4c46-ae49-21171df21527</code></td><td><code>machine_configuration</code></td><td>read, write, notify</td><td>read: machine config; write: <code>{"led": bool}</code> switches the onboard LED</td></tr>
+</tbody></table></div>
+<h2 id="snapshot-snapshot_state">Snapshot (<code>snapshot_state</code>)</h2>
+<p>Notified every 250 ms while brewing and every second while idle.</p>
+<pre><code class="language-json">{
+  "pressure": 8.7, "boiler_temp": 93.25,
+  "estimated_espresso_flow": 0.0, "estimated_weight": 12.4,
+  "time": { "secs_since_epoch": 1766050000, "nanos_since_epoch": 0 },
+  "elapsed_time_from_last_read": { "secs": 0, "nanos": 250000000 },
+  "measured_flow": { "enter": 0.0, "exit": 0.0 },
+  "espresso_flow": 0.0, "pressure_change_speed": 0.1, "pump_flow": 1.6,
+  "shot_state": "brewing", "shot_time_s": 12.5
+}
+</code></pre>
+<p><code>shot_state</code> is <code>idle</code>, <code>brewing</code>, <code>finished</code> (profile done or stopped; waiting
+for the brew switch to be off) or <code>aborted</code> (a sensor failed mid-shot; also
+waits for the switch). <code>shot_time_s</code> is only present while brewing. A reading
+that is NaN (e.g. a failed sensor) is sent as <code>null</code>.</p>
+<p><code>estimated_weight</code> (g) is integrated from the exit flow sensor since the shot
+started. Until the flow sensors are wired it stays 0 on the real machine.</p>
+<h2 id="uploading-a-profile-shot_profile">Uploading a profile (<code>shot_profile</code>)</h2>
+<p>A characteristic value is at most 512 bytes and profiles are often bigger
+(the "Preinfusion + decline" preset is 644 bytes), so the app sends the
+compact profile JSON in <strong>chunks</strong>, one write (with response) per chunk:</p>
+<pre><code class="language-text">byte 0     flags: 0x01 = first chunk, 0x02 = last chunk
+bytes 1..  up to 500 bytes of the JSON
+</code></pre>
+<ul>
+<li>A profile that fits in 500 bytes is one write with flags <code>0x03</code>.</li>
+<li>Otherwise: first chunk <code>0x01</code>, middle chunks <code>0x00</code>, last chunk <code>0x02</code>.</li>
+<li>A new first chunk discards any half-received upload.</li>
+<li>Maximum message size: 3072 bytes.</li>
+</ul>
+<p>Reference implementation: <code>encode_chunks</code> / <code>ChunkAssembler</code> in
+<code>core/src/ble_protocol.rs</code>.</p>
+<p>After the last chunk the firmware validates the profile, makes it the profile
+for the <strong>next</strong> shot (never the running one), saves it to flash, and notifies
+a <strong>ProfileStatus</strong>:</p>
+<pre><code class="language-json">{"ok": true, "active": "Preinfusion + decline"}
+{"ok": false, "active": "Classic 9 bar", "error": "phase 2: target must be 0-12 bar"}
+{"ok": true, "active": "My profile", "error": "active, but not saved: ..."}
+</code></pre>
+<p><code>active</code> is always the profile the next shot will run. Reading the
+characteristic returns the latest status.</p>
+<h2 id="starting-and-stopping-a-shot-shot_control">Starting and stopping a shot (<code>shot_control</code>)</h2>
+<p>Write <code>{"command":"start"}</code> or <code>{"command":"stop"}</code> (one write, with
+response). The machine applies it before its next control tick (within
+250 ms) and notifies a <strong>ControlStatus</strong>:</p>
+<pre><code class="language-json">{"ok": true, "state": "brewing"}
+{"ok": false, "state": "brewing", "error": "a shot is already running"}
+{"ok": false, "state": "finished", "error": "the brew switch is still on: turn it off before starting from the app"}
+</code></pre>
+<p>The app and the brew switch work together:</p>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Result</th></tr></thead><tbody>
+<tr><td>Idle, app <strong>start</strong></td><td>shot runs with the active profile; the switch can stay off</td></tr>
+<tr><td>Shot started by the switch, app <strong>stop</strong></td><td>stops; waits for the switch to be turned off before another shot</td></tr>
+<tr><td>Shot started by the app, switch moved either way</td><td>stops (the hand on the machine wins)</td></tr>
+<tr><td>Shot started by the app, app <strong>stop</strong></td><td>stops; ready again at once</td></tr>
+<tr><td>App <strong>start</strong> while brewing, or while the switch is still on after a shot</td><td>refused, with the reason</td></tr>
+<tr><td>App <strong>stop</strong> when nothing is brewing</td><td><code>ok</code>, nothing happens</td></tr>
+</tbody></table></div>
+<p>Every stop (and the profile ending) switches the pump off and releases the
+three-way valve, venting the group.</p>
+<h2 id="profile-json">Profile JSON</h2>
+<p>The format, the validation rules and how a profile runs are in
+<a href="/docs/profiles/">profiles.md</a>.</p>
+<h2 id="machine-configuration-machine_configuration">Machine configuration (<code>machine_configuration</code>)</h2>
+<p>Reading returns the firmware's machine settings as JSON. Writing
+<code>{"led": true}</code> or <code>{"led": false}</code> switches the status LED. No message on
+this characteristic, or any other, moves the three-way valve: only the shot
+controller does.</p>
+
+    <p class="source"><a href="https://github.com/gustojvalle/annita_rustuino/blob/main/docs/ble-protocol.md" rel="noopener">View this page's source</a></p>
+  </main>
+</div>
+<footer><div class="inner">
+  Everything you do with this project is at your own risk; the authors accept no liability for any damage.
+  <a href="/docs/disclaimer/">Read the disclaimer</a>.
+</div></footer>
+</body>
+</html>

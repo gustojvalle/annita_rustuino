@@ -5,3 +5,5 @@
 /core/target
 /core/Cargo.lock
 /simulator/target
+/simulator/wasm/target
+/site/docgen/target
