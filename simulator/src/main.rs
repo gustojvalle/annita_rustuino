@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use annita_core::profile::PhaseKind;
 use annita_core::shot::{Controller, EspressoConfig, TICK_PERIOD};
 use serde::Serialize;
 
@@ -29,6 +30,9 @@ pub struct ChartPoint {
     pub weight: f32,
     pub temp: f32,
     pub power: u8,
+    /// Profile target while brewing (one of the two, by phase kind).
+    pub target_pressure: Option<f32>,
+    pub target_flow: Option<f32>,
 }
 
 pub struct World {
@@ -38,6 +42,9 @@ pub struct World {
     pub last_published: Option<serde_json::Value>,
     pub chart: VecDeque<ChartPoint>,
     pub started: Instant,
+    /// Values behind the "Simple" one-phase profile the sliders edit.
+    pub simple_target: f32,
+    pub simple_restriction: f32,
 }
 
 pub type Shared = Arc<Mutex<World>>;
@@ -95,6 +102,8 @@ fn run_simulation(world: Shared) {
                     w.last_published = serde_json::to_value(&snapshot).ok();
                 }
                 let t = w.started.elapsed().as_secs_f32();
+                let setpoint = w.controller.setpoint();
+                let target_of = |kind: PhaseKind| setpoint.filter(|s| s.kind == kind).map(|s| s.target);
                 let p = &w.machine.physics;
                 let point = ChartPoint {
                     t,
@@ -104,6 +113,8 @@ fn run_simulation(world: Shared) {
                     weight: p.cup_weight,
                     temp: p.boiler_temp,
                     power: p.pump_power,
+                    target_pressure: target_of(PhaseKind::Pressure),
+                    target_flow: target_of(PhaseKind::Flow),
                 };
                 w.chart.push_back(point);
                 while w.chart.len() > MAX_CHART_POINTS {
@@ -136,6 +147,8 @@ fn main() -> anyhow::Result<()> {
         last_published: None,
         chart: VecDeque::new(),
         started,
+        simple_target: 9.0,
+        simple_restriction: 2.0,
     }));
 
     let sim_world = world.clone();

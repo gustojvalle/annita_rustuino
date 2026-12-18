@@ -15,6 +15,9 @@ Core logic tests: `cd core && cargo test`.
 
 - Flip the **brew switch** (stays on until you switch it off, like the machine).
 - Change the **grind** (puck resistance) and watch pressure, flow and the cup fill.
+- Pick a **profile** (presets from `core/src/profile.rs`), use the simple
+  pressure/flow-cap sliders, or paste a custom profile as JSON. The chart shows
+  the target as a dashed line and the header shows the active phase.
 - **Inject faults**: thermocouple disconnected, pressure sensor disconnected,
   no zero-cross signal.
 - See the **firmware log** and the exact JSON the app would receive over BLE.

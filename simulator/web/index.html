@@ -21,6 +21,17 @@
     background: var(--panel-2); color: var(--muted); }
   .chip.Brewing { background: #2f4a37; color: var(--green); }
   .chip.Aborted { background: #4d2622; color: var(--red); }
+  .chip.Finished { background: #2b3a4d; color: var(--blue); }
+  .phase-now { color: var(--muted); font-size: 13px; }
+  select, textarea { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 7px; padding: 7px 9px; font: inherit; }
+  textarea { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; height: 200px; resize: vertical; }
+  .phases { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .phases li { background: var(--panel-2); border-radius: 7px; padding: 7px 10px; border-left: 3px solid transparent; }
+  .phases li.active { border-left-color: var(--green); background: #26332a; }
+  .phases .what { font-size: 12px; color: var(--muted); }
+  .error { color: var(--red); font-size: 12px; margin-top: 6px; white-space: pre-wrap; }
+  .ok { color: var(--green); font-size: 12px; margin-top: 6px; }
   .timer { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 600; margin-left: auto; }
   main { display: grid; grid-template-columns: 380px 1fr 300px; gap: 16px; padding: 16px 22px; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
@@ -72,6 +83,7 @@
     <div class="sub">Firmware control logic (annita-core) driving a simulated machine</div>
   </div>
   <span id="state" class="chip">Idle</span>
+  <span class="phase-now" id="phaseNow"></span>
   <span class="timer" id="timer">0.0 s</span>
 </header>
 
@@ -143,6 +155,8 @@
       <div class="row"><span>Grind</span><span class="desc" id="grindLabel"></span></div>
       <input type="range" id="grind" min="0" max="1" step="0.01">
       <div class="row"><span class="desc">coarse (gusher)</span><span class="desc">fine (choked)</span></div>
+      <div class="row" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+        <span><b>Simple profile</b></span><span class="desc">moving a slider loads it</span></div>
       <div class="row"><span>Target pressure</span><span class="desc" id="targetLabel"></span></div>
       <input type="range" id="target" min="0" max="12" step="0.1">
       <div class="row"><span class="desc">0 = pump off</span><span class="desc">12 bar</span></div>
@@ -188,6 +202,7 @@
         <span><i style="background:#6cc28b"></i>puck flow (ml/s)</span>
         <span><i style="background:#c9a3e6"></i>cup weight (g, right axis)</span>
         <span><i style="background:#e0675a"></i>boiler °C (scaled ÷10)</span>
+        <span><i style="background:repeating-linear-gradient(90deg,#d9a066 0 4px,transparent 4px 7px)"></i>target (pressure or flow)</span>
       </div>
       <canvas id="chart"></canvas>
     </div>
@@ -200,6 +215,22 @@
 
   <!-- Faults and app view -->
   <section class="stack">
+    <div class="panel">
+      <h2>Profile</h2>
+      <select id="presetSelect"></select>
+      <ul class="phases" id="phases"></ul>
+      <div class="note" id="globalStop"></div>
+      <details style="margin-top:10px">
+        <summary style="cursor:pointer;color:var(--muted)">Edit as JSON</summary>
+        <textarea id="profileJson" spellcheck="false"></textarea>
+        <div class="buttons" style="margin-top:6px">
+          <button class="small" id="loadProfile">Load profile</button>
+          <button class="small" id="revertProfile">Revert</button>
+        </div>
+        <div id="profileMsg"></div>
+      </details>
+      <div class="note">Changing the profile mid-shot restarts it at phase 1.</div>
+    </div>
     <div class="panel">
       <h2>Inject faults</h2>
       <div class="row"><div>Thermocouple disconnected<div class="desc">MAX6675 read fails</div></div>
@@ -231,6 +262,35 @@ $('newShot').onclick = () => control({ new_shot: true });
 $('cold').onclick = () => control({ boiler_temp: 22 });
 $('hot').onclick = () => control({ boiler_temp: 94 });
 $('grind').oninput = (e) => control({ grind: parseFloat(e.target.value) });
+let profileDirty = false;
+$('profileJson').oninput = () => { profileDirty = true; };
+$('revertProfile').onclick = () => { profileDirty = false; $('profileMsg').innerHTML = ''; refresh(); };
+$('loadProfile').onclick = async () => {
+  const msg = $('profileMsg');
+  let profile;
+  try { profile = JSON.parse($('profileJson').value); }
+  catch (e) { msg.className = 'error'; msg.textContent = 'Not valid JSON: ' + e.message; return; }
+  const res = await fetch('/api/control', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile }) });
+  if (res.ok) { profileDirty = false; msg.className = 'ok'; msg.textContent = 'Loaded.'; }
+  else { msg.className = 'error'; msg.textContent = await res.text(); }
+  refresh();
+};
+$('presetSelect').onchange = (e) => { profileDirty = false; control({ preset: e.target.value }); };
+
+function describePhase(ph) {
+  const unit = ph.kind === 'pressure' ? 'bar' : 'ml/s';
+  const t = ph.target;
+  const from = t.start == null ? 'current' : t.start;
+  const target = (t.start != null && t.start === t.end) || t.curve === 'instant'
+    ? `${t.end} ${unit}` : `${from} → ${t.end} ${unit} over ${t.time_s}s (${t.curve.replace('_', ' ')})`;
+  const cap = ph.restriction > 0 ? `, max ${ph.restriction} ${ph.kind === 'pressure' ? 'ml/s' : 'bar'}` : '';
+  const labels = { time_s: 's', pressure_above: 'P ≥', pressure_below: 'P ≤', flow_above: 'flow ≥',
+    flow_below: 'flow ≤', weight: 'g', water_pumped_ml: 'ml pumped' };
+  const stops = Object.entries(ph.stop || {}).map(([k, v]) =>
+    ['time_s', 'weight', 'water_pumped_ml'].includes(k) ? `${v} ${labels[k]}` : `${labels[k]} ${v}`);
+  return `${ph.kind} ${target}${cap}` + (stops.length ? ` · until ${stops.join(' or ')}` : ' · until switch off');
+}
+
 $('target').oninput = (e) => control({ target_pressure: parseFloat(e.target.value) });
 $('flowCap').oninput = (e) => control({ flow_restriction: parseFloat(e.target.value) });
 document.querySelectorAll('[data-fault]').forEach((el) => {
@@ -271,7 +331,10 @@ function render(s) {
   // Tiles
   const pub = s.published;
   $('pSensor').textContent = pub ? pub.pressure.toFixed(1) + ' bar' : '–';
-  $('pTarget').textContent = `target ${c.target_pressure} bar, flow cap ${c.flow_restriction > 0 ? c.flow_restriction.toFixed(1) + ' ml/s' : 'none'}`;
+  $('pTarget').textContent = c.setpoint
+    ? `${c.setpoint.kind} target ${c.setpoint.target.toFixed(1)} ${c.setpoint.kind === 'pressure' ? 'bar' : 'ml/s'}` +
+      (c.setpoint.restriction > 0 ? `, cap ${c.setpoint.restriction} ${c.setpoint.kind === 'pressure' ? 'ml/s' : 'bar'}` : '')
+    : 'not brewing';
   $('tSensor').textContent = inp.fault_thermocouple ? 'no reading' : (pub ? pub.boiler_temp.toFixed(2) + ' °C' : '–');
   $('tTrue').textContent = `true ${p.boiler_temp.toFixed(1)} °C`;
   $('power').textContent = p.pump_power + '%';
@@ -298,16 +361,47 @@ function render(s) {
 
   // Controls
   if (document.activeElement !== $('grind')) $('grind').value = inp.grind;
-  if (document.activeElement !== $('target')) $('target').value = c.target_pressure;
-  $('targetLabel').textContent = c.target_pressure.toFixed(1) + ' bar';
-  $('targetNote').textContent = c.target_pressure > 10
+  const simple = s.simple;
+  if (document.activeElement !== $('target')) $('target').value = simple.target_pressure;
+  $('targetLabel').textContent = simple.target_pressure.toFixed(1) + ' bar';
+  $('targetNote').textContent = simple.target_pressure > 10
     ? 'Above the pressure sensor\'s 10 bar full scale: the reading saturates, so the controller can never see the target.'
     : '';
-  const [tx1, ty1] = pt(angle(c.target_pressure), G.r - 9), [tx2, ty2] = pt(angle(c.target_pressure), G.r + 9);
-  $('targetMark').setAttribute('x1', tx1); $('targetMark').setAttribute('y1', ty1);
-  $('targetMark').setAttribute('x2', tx2); $('targetMark').setAttribute('y2', ty2);
-  if (document.activeElement !== $('flowCap')) $('flowCap').value = c.flow_restriction;
-  $('flowCapLabel').textContent = c.flow_restriction > 0 ? c.flow_restriction.toFixed(1) + ' ml/s max' : 'no limit';
+  if (document.activeElement !== $('flowCap')) $('flowCap').value = simple.flow_restriction;
+  $('flowCapLabel').textContent = simple.flow_restriction > 0 ? simple.flow_restriction.toFixed(1) + ' ml/s max' : 'no limit';
+
+  // Gauge target marker: the live pressure target, or the first phase's when idle.
+  const sp = c.setpoint, first = c.profile.phases[0];
+  const markBar = sp ? (sp.kind === 'pressure' ? sp.target : null) : (first.kind === 'pressure' ? first.target.end : null);
+  $('targetMark').style.display = markBar == null ? 'none' : '';
+  if (markBar != null) {
+    const [tx1, ty1] = pt(angle(markBar), G.r - 9), [tx2, ty2] = pt(angle(markBar), G.r + 9);
+    $('targetMark').setAttribute('x1', tx1); $('targetMark').setAttribute('y1', ty1);
+    $('targetMark').setAttribute('x2', tx2); $('targetMark').setAttribute('y2', ty2);
+  }
+
+  // Profile panel
+  const prof = c.profile;
+  const sel = $('presetSelect');
+  const options = [...s.presets];
+  if (!options.includes(prof.name)) options.push(prof.name);
+  if (sel.dataset.opts !== options.join('|')) {
+    sel.innerHTML = options.map((n) => `<option>${n.replace(/</g, '&lt;')}</option>`).join('');
+    sel.dataset.opts = options.join('|');
+  }
+  if (document.activeElement !== sel) sel.value = prof.name;
+  $('phases').innerHTML = prof.phases.map((ph, i) =>
+    `<li class="${sp && sp.phase === i ? 'active' : ''}"><div>${i + 1}. ${(ph.name || 'Phase').replace(/</g, '&lt;')}</div>` +
+    `<div class="what">${describePhase(ph)}</div></li>`).join('');
+  const gs = prof.stop || {};
+  const gsParts = [gs.weight && `${gs.weight} g`, gs.time_s && `${gs.time_s} s`].filter(Boolean);
+  $('globalStop').textContent = gsParts.length ? 'Shot ends at ' + gsParts.join(' or ') + ' at the latest.' : '';
+  if (!profileDirty && document.activeElement !== $('profileJson')) {
+    $('profileJson').value = JSON.stringify(prof, null, 2);
+  }
+  $('phaseNow').textContent = sp
+    ? `Phase ${sp.phase + 1}/${prof.phases.length} · ${prof.phases[sp.phase].name || ''} · target ${sp.target.toFixed(1)} ${sp.kind === 'pressure' ? 'bar' : 'ml/s'}`
+    : `Profile: ${prof.name}`;
   $('grindLabel').textContent = `puck resistance ${p.puck_resistance.toFixed(1)} bar per ml/s`;
   document.querySelectorAll('[data-fault]').forEach((el) => setToggle(el, inp[el.dataset.fault]));
 
@@ -360,6 +454,18 @@ function drawChart(points) {
     pts.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, x(p.t), y(Math.min(p[key], key === 'weight' ? maxW : 1e9))));
     ctx.stroke();
   }
+  ctx.setLineDash([5, 4]);
+  for (const [key, color] of [['target_pressure', '#d9a066'], ['target_flow', '#6aa7d8']]) {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.beginPath();
+    let drawing = false;
+    for (const p of pts) {
+      if (p[key] == null) { drawing = false; continue; }
+      (drawing ? ctx.lineTo : ctx.moveTo).call(ctx, x(p.t), yL(p[key]));
+      drawing = true;
+    }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
 }
 
 async function refresh() {

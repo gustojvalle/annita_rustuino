@@ -8,7 +8,12 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use crate::{io::MachineIo, pump::pressure_control_power, snapshot::EspressoStateSnapshot};
+use crate::{
+    io::MachineIo,
+    profile::{presets, PhaseKind, Profile, ProfileRunner, Readings, Setpoint, Step},
+    pump::{flow_control_power, pressure_control_power},
+    snapshot::EspressoStateSnapshot,
+};
 
 /// Control loop period. Kept above the MAX6675's ~220 ms conversion time:
 /// reading it faster restarts the conversion and the temperature never updates.
@@ -38,9 +43,6 @@ pub struct ShotConfig {
     pub espresso_yield: Option<f32>,
     pub override_final_weight: Option<f32>,
     pub override_shot_time: Option<u32>,
-    pub pressure: f32,
-    pub flow_restriction: f32,
-    // TODO create pressure profile and flow profile for the espresso machine.
 }
 
 impl Default for ShotConfig {
@@ -48,10 +50,8 @@ impl Default for ShotConfig {
         ShotConfig {
             grains_weight_in: 16.0,
             espresso_yield: Some(2.0),
-            pressure: 9.0,
             override_final_weight: None,
             override_shot_time: None,
-            flow_restriction: 2.0,
         }
     }
 }
@@ -60,6 +60,8 @@ impl Default for ShotConfig {
 pub struct EspressoConfig {
     pub initialisation_type: InitialisationType,
     pub shot_config: ShotConfig,
+    /// Profile run by the next shot.
+    pub profile: Profile,
 }
 
 impl Default for EspressoConfig {
@@ -67,6 +69,8 @@ impl Default for EspressoConfig {
         EspressoConfig {
             initialisation_type: InitialisationType::AnalogButton,
             shot_config: ShotConfig::default(),
+            // "Classic 9 bar": the same fixed 9 bar / 2 ml/s shot as before profiles.
+            profile: presets().swap_remove(0),
         }
     }
 }
@@ -78,6 +82,9 @@ pub enum ShotState {
     /// A sensor failed mid-shot. Pump and valve are off; waits for the brew
     /// switch to be turned off before another shot can start.
     Aborted,
+    /// The profile finished. Pump and valve are off; waits for the brew
+    /// switch to be turned off.
+    Finished,
 }
 
 pub struct Controller {
@@ -87,6 +94,12 @@ pub struct Controller {
     history: Vec<EspressoStateSnapshot>,
     idle_ticks: u32,
     pump_power: u8,
+    runner: Option<ProfileRunner>,
+    setpoint: Option<Setpoint>,
+    /// Estimated weight in the cup this shot (integrated exit flow), g.
+    weight: f32,
+    /// Water pumped this shot, ml.
+    water_pumped: f32,
 }
 
 impl Controller {
@@ -98,7 +111,48 @@ impl Controller {
             history: Vec::new(),
             idle_ticks: 0,
             pump_power: 0,
+            runner: None,
+            setpoint: None,
+            weight: 0.0,
+            water_pumped: 0.0,
         }
+    }
+
+    /// Validate and store `profile` for the next shot.
+    pub fn set_profile(&mut self, profile: Profile) -> Result<(), String> {
+        profile.validate()?;
+        self.config.profile = profile;
+        Ok(())
+    }
+
+    /// Like `set_profile`, but if a shot is running it switches to the new
+    /// profile immediately, starting from its first phase. For interactive
+    /// tuning (the simulator); the firmware should use `set_profile`.
+    pub fn replace_profile_now(&mut self, profile: Profile) -> Result<(), String> {
+        self.set_profile(profile)?;
+        if self.state == ShotState::Brewing {
+            log::info!("Switching to profile '{}' mid-shot", self.config.profile.name);
+            self.runner = Some(ProfileRunner::new(self.config.profile.clone()));
+        }
+        Ok(())
+    }
+
+    /// Profile of the running shot, or the one the next shot will use.
+    pub fn profile(&self) -> &Profile {
+        match &self.runner {
+            Some(r) if self.state == ShotState::Brewing => r.profile(),
+            _ => &self.config.profile,
+        }
+    }
+
+    /// Current phase and target, while brewing.
+    pub fn setpoint(&self) -> Option<Setpoint> {
+        self.setpoint
+    }
+
+    /// Estimated weight in the cup for the current/last shot, g.
+    pub fn shot_weight(&self) -> f32 {
+        self.weight
     }
 
     pub fn state(&self) -> ShotState {
@@ -144,7 +198,7 @@ impl Controller {
                     self.idle_step(io)
                 }
             }
-            ShotState::Aborted => {
+            ShotState::Aborted | ShotState::Finished => {
                 if !switch_on {
                     self.state = ShotState::Idle;
                 }
@@ -154,14 +208,18 @@ impl Controller {
     }
 
     fn start(&mut self, io: &mut impl MachineIo) {
-        log::info!("Starting espresso");
+        log::info!("Starting espresso with profile '{}'", self.config.profile.name);
         self.history.clear();
+        self.runner = Some(ProfileRunner::new(self.config.profile.clone()));
+        self.weight = 0.0;
+        self.water_pumped = 0.0;
         self.shot_started = Some(Instant::now());
         io.set_valve(true);
         self.state = ShotState::Brewing;
     }
 
     fn stop(&mut self, io: &mut impl MachineIo, next: ShotState) {
+        self.setpoint = None;
         self.set_pump(io, 0);
         io.set_valve(false);
         self.state = next;
@@ -173,7 +231,7 @@ impl Controller {
     }
 
     fn brew_step(&mut self, io: &mut impl MachineIo) -> Option<EspressoStateSnapshot> {
-        let snapshot = match EspressoStateSnapshot::read(io, self.history.last()) {
+        let mut snapshot = match EspressoStateSnapshot::read(io, self.history.last()) {
             Ok(s) => s,
             Err(e) => {
                 log::error!("Aborting shot, failed to read sensors: {:?}", e);
@@ -182,9 +240,40 @@ impl Controller {
             }
         };
 
-        let shot = &self.config.shot_config;
-        let power = pressure_control_power(&shot.pressure, &shot.flow_restriction, &snapshot);
-        self.set_pump(io, power);
+        let dt = snapshot.elapsed_time_from_last_read.as_secs_f32();
+        self.weight += snapshot.measured_flow.exit.max(0.0) * dt;
+        self.water_pumped += snapshot.pump_flow.max(0.0) * dt;
+        snapshot.estimated_weight = self.weight;
+
+        let t = self.shot_started.map(|s| s.elapsed().as_secs_f32()).unwrap_or(0.0);
+        let readings = Readings {
+            pressure: snapshot.pressure,
+            pump_flow: snapshot.pump_flow,
+            weight: self.weight,
+            water_pumped: self.water_pumped,
+        };
+        let step = match self.runner.as_mut() {
+            Some(runner) => runner.step(t, &readings),
+            None => Step::Done,
+        };
+        match step {
+            Step::Run(setpoint) => {
+                let power = match setpoint.kind {
+                    PhaseKind::Pressure => {
+                        pressure_control_power(&setpoint.target, &setpoint.restriction, &snapshot)
+                    }
+                    PhaseKind::Flow => {
+                        flow_control_power(&setpoint.target, &setpoint.restriction, &snapshot)
+                    }
+                };
+                self.setpoint = Some(setpoint);
+                self.set_pump(io, power);
+            }
+            Step::Done => {
+                log::info!("Profile finished at {:.1} s, {:.1} g", t, self.weight);
+                self.stop(io, ShotState::Finished);
+            }
+        }
 
         self.history.push(snapshot.clone());
         if self.history.len() > MAX_SNAPSHOTS {
@@ -295,6 +384,36 @@ mod tests {
         io.switch = true;
         c.tick(&mut io);
         assert_eq!(c.state(), ShotState::Brewing);
+    }
+
+    #[test]
+    fn finished_profile_stops_and_waits_for_switch_off() {
+        use crate::profile::StopConditions;
+        let mut io = FakeIo { switch: true, ..Default::default() };
+        let mut c = Controller::new(EspressoConfig::default());
+        let mut p = Profile::constant_pressure(9.0, 0.0);
+        p.phases[0].stop = StopConditions { pressure_below: Some(5.0), ..Default::default() };
+        c.set_profile(p).unwrap();
+
+        c.tick(&mut io); // pressure 0 <= 5: the only phase ends at once
+        assert_eq!(c.state(), ShotState::Finished);
+        assert_eq!(io.pump, 0);
+        assert!(!io.valve);
+
+        c.tick(&mut io);
+        assert_eq!(c.state(), ShotState::Finished, "no restart while switch is on");
+        io.switch = false;
+        c.tick(&mut io);
+        assert_eq!(c.state(), ShotState::Idle);
+    }
+
+    #[test]
+    fn invalid_profile_is_rejected() {
+        let mut c = Controller::new(EspressoConfig::default());
+        let mut p = Profile::constant_pressure(9.0, 0.0);
+        p.phases[0].target.end = 50.0;
+        assert!(c.set_profile(p).is_err());
+        assert_eq!(c.profile().name, "Classic 9 bar");
     }
 
     #[test]

@@ -5,6 +5,7 @@
 
 pub mod conversions;
 pub mod io;
+pub mod profile;
 pub mod pump;
 pub mod shot;
 pub mod snapshot;

@@ -5,11 +5,14 @@
 //! POST /api/control JSON with any of: brew_switch, grind, fault_thermocouple,
 //!                   fault_pressure_sensor, fault_no_zero_cross, boiler_temp, new_shot,
 //!                   flow_restriction (ml/s, 0 = no limit), target_pressure (bar)
+//!                   (both edit the one-phase "Simple" profile), preset (name),
+//!                   profile (a full profile as JSON)
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::thread;
 
+use annita_core::profile::{presets, Profile};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -29,6 +32,8 @@ struct Control {
     new_shot: Option<bool>,
     flow_restriction: Option<f32>,
     target_pressure: Option<f32>,
+    preset: Option<String>,
+    profile: Option<Profile>,
 }
 
 pub fn serve(world: Shared, port: u16) -> anyhow::Result<()> {
@@ -77,10 +82,10 @@ fn handle(stream: TcpStream, world: &Shared) -> anyhow::Result<()> {
             respond(&mut stream, "200 OK", "application/json", state.to_string().as_bytes())
         }
         ("POST", "/api/control") => match serde_json::from_slice::<Control>(&body) {
-            Ok(control) => {
-                apply(world, control);
-                respond(&mut stream, "204 No Content", "text/plain", b"")
-            }
+            Ok(control) => match apply(world, control) {
+                Ok(()) => respond(&mut stream, "204 No Content", "text/plain", b""),
+                Err(e) => respond(&mut stream, "400 Bad Request", "text/plain", e.as_bytes()),
+            },
             Err(e) => respond(&mut stream, "400 Bad Request", "text/plain", e.to_string().as_bytes()),
         },
         _ => respond(&mut stream, "404 Not Found", "text/plain", b"not found"),
@@ -97,8 +102,8 @@ fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]
     Ok(())
 }
 
-fn apply(world: &Shared, c: Control) {
-    let Ok(mut w) = world.lock() else { return };
+fn apply(world: &Shared, c: Control) -> Result<(), String> {
+    let Ok(mut w) = world.lock() else { return Err("simulator state unavailable".into()) };
     let m = &mut w.machine;
     if let Some(v) = c.brew_switch {
         m.inputs.brew_switch = v;
@@ -121,13 +126,32 @@ fn apply(world: &Shared, c: Control) {
     if c.new_shot == Some(true) {
         m.new_shot();
     }
-    if let Some(v) = c.flow_restriction {
-        // Takes effect on the controller's next tick, even mid-shot.
-        w.controller.config.shot_config.flow_restriction = v.clamp(0.0, 10.0);
+    // Profile changes apply at once, even mid-shot (restarting at phase 1),
+    // so you can tune while watching the chart.
+    if c.flow_restriction.is_some() || c.target_pressure.is_some() {
+        if let Some(v) = c.flow_restriction {
+            w.simple_restriction = v.clamp(0.0, 10.0);
+        }
+        if let Some(v) = c.target_pressure {
+            w.simple_target = v.clamp(0.0, 12.0);
+        }
+        let profile = Profile {
+            name: "Simple".into(),
+            ..Profile::constant_pressure(w.simple_target, w.simple_restriction)
+        };
+        w.controller.replace_profile_now(profile)?;
     }
-    if let Some(v) = c.target_pressure {
-        w.controller.config.shot_config.pressure = v.clamp(0.0, 12.0);
+    if let Some(name) = c.preset {
+        let profile = presets()
+            .into_iter()
+            .find(|p| p.name == name)
+            .ok_or_else(|| format!("no preset named '{name}'"))?;
+        w.controller.replace_profile_now(profile)?;
     }
+    if let Some(profile) = c.profile {
+        w.controller.replace_profile_now(profile)?;
+    }
+    Ok(())
 }
 
 fn state_json(world: &Shared) -> serde_json::Value {
@@ -140,9 +164,17 @@ fn state_json(world: &Shared) -> serde_json::Value {
             "state": w.controller.state(),
             "shot_time": w.controller.shot_time().map(|d| d.as_secs_f32()),
             "pump_power": w.controller.pump_power(),
-            "target_pressure": w.controller.config.shot_config.pressure,
-            "flow_restriction": w.controller.config.shot_config.flow_restriction,
+            "shot_weight": w.controller.shot_weight(),
+            "setpoint": w.controller.setpoint().map(|s| json!({
+                "phase": s.phase,
+                "kind": s.kind,
+                "target": s.target,
+                "restriction": s.restriction,
+            })),
+            "profile": w.controller.profile(),
         },
+        "simple": { "target_pressure": w.simple_target, "flow_restriction": w.simple_restriction },
+        "presets": presets().into_iter().map(|p| p.name).collect::<Vec<_>>(),
         "published": w.last_published,
         "chart": w.chart,
         "logs": logs,
