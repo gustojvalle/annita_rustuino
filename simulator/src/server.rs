@@ -4,7 +4,7 @@
 //! GET  /api/state   everything the UI draws, as JSON
 //! POST /api/control JSON with any of: brew_switch, grind, fault_thermocouple,
 //!                   fault_pressure_sensor, fault_no_zero_cross, boiler_temp, new_shot,
-//!                   flow_restriction (ml/s, 0 = no limit)
+//!                   flow_restriction (ml/s, 0 = no limit), target_pressure (bar)
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -28,6 +28,7 @@ struct Control {
     boiler_temp: Option<f32>,
     new_shot: Option<bool>,
     flow_restriction: Option<f32>,
+    target_pressure: Option<f32>,
 }
 
 pub fn serve(world: Shared, port: u16) -> anyhow::Result<()> {
@@ -123,6 +124,9 @@ fn apply(world: &Shared, c: Control) {
     if let Some(v) = c.flow_restriction {
         // Takes effect on the controller's next tick, even mid-shot.
         w.controller.config.shot_config.flow_restriction = v.clamp(0.0, 10.0);
+    }
+    if let Some(v) = c.target_pressure {
+        w.controller.config.shot_config.pressure = v.clamp(0.0, 12.0);
     }
 }
 
