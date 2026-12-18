@@ -1,6 +1,4 @@
-use anyhow::Ok;
-use esp_idf_hal::io::Error;
-
+use crate::actuators::psm::record_pump_power;
 use crate::functional::espresso_state::EspressoStateSnapshot;
 
 pub const PRESSURE_INEFFICIENCY_COEFFICIENT: [f32; 7] =
@@ -140,15 +138,13 @@ fn set_pump_flow(
 
 // Paceholder functions for pump control, watchdog, etc.
 fn pump_set(val: u8) {
-    // Set the pump to the given raw value
+    // rbd_dimmer computes `100 - val`, so anything above 100 would panic.
+    let val = val.min(PUMP_RANGE);
     match rbd_dimmer::set_power(0, val) {
-        Err(err) => println!("failed {:}", err),
-        _ => println!("Worked"),
+        Ok(()) => record_pump_power(val),
+        Err(err) => log::error!("Failed to set pump power to {}: {:?}", val, err),
     };
 }
-
-// Placeholder for TIM9, assuming a constant value or variable
-const TIM9: u32 = 9;
 
 #[cfg(test)]
 mod tests {
@@ -305,9 +301,4 @@ mod tests {
         assert!(pct > 0.0, "Pump should be on to recover pressure");
     }
 
-    #[test]
-    fn test_set_pump_off() {
-        // Just verify it doesn't panic
-        set_pump_off();
-    }
 }

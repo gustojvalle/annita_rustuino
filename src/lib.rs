@@ -1,5 +1,4 @@
-// Library version for testing
-// This allows us to run tests on the modules without a full main.rs
+// Firmware library: all modules live here; main.rs is the entry point.
 
 use once_cell::sync::OnceCell;
 use std::sync::{Arc, Mutex};
@@ -18,10 +17,6 @@ pub mod coffee_machine {
     pub mod config;
 }
 
-pub mod connectivity {
-    pub mod bt;
-}
-
 pub mod functional {
     pub mod espresso;
     pub mod espresso_state;
@@ -33,8 +28,7 @@ pub mod actuators {
     pub mod pump;
 }
 
-// Global state for library context (test-friendly stubs)
-// In main.rs these are fully initialized, here they're available for pure function tests
+// Global state, initialized once in main.rs.
 pub static BOARD: OnceCell<Arc<Mutex<board::board::Board<'static>>>> = OnceCell::new();
 pub static ESPRESSO_SYSTEM_STACK: OnceCell<
     Mutex<Vec<functional::espresso_state::EspressoStateSnapshot>>,

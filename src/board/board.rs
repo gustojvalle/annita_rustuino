@@ -29,7 +29,10 @@ use std::thread;
 use std::time::Duration;
 
 use crate::actuators::pump::PumpConfig;
-use crate::connectivity::bt::ble_server;
+use crate::actuators::psm;
+
+/// Name the machine advertises over BLE (kept short: adverts are 31 bytes).
+pub const BLE_DEVICE_NAME: &str = "Annita";
 
 #[derive(Debug, PartialEq)]
 pub enum BoillerState {
@@ -67,7 +70,7 @@ impl<'a> Board<'a> {
         let ble_characteristics = HashMap::new();
         let ble_device = setup_ble_server(&mut ble_services);
         thread::sleep(Duration::from_secs(5));
-        let p = Peripherals::take().unwrap();
+        let p = Peripherals::take()?;
         let adc2 = p.adc2;
         let modem = p.modem;
         let pressure_pin = p.pins.gpio12;
@@ -85,7 +88,7 @@ impl<'a> Board<'a> {
             p.pins.gpio4,
             p.spi2,
             p.pins.gpio22,
-        );
+        )?;
 
         match max6675_sensor.read_celsius() {
             Ok(temp) => {
@@ -102,9 +105,9 @@ impl<'a> Board<'a> {
             log::error!("Failed to init button pin: {:?}", e);
             e
         })?;
-        button.set_pull(Pull::Down).unwrap();
+        button.set_pull(Pull::Down)?;
         let button_state = button.is_high();
-        let mut boiller = PinDriver::output(boiller_pin).unwrap();
+        let mut boiller = PinDriver::output(boiller_pin)?;
         let boiller_state = match boiller.set_high() {
             Ok(()) => BoillerState::On,
             Err(_) => BoillerState::Off,
@@ -117,9 +120,8 @@ impl<'a> Board<'a> {
         let zc = unsafe { AnyInputPin::new(zc_pin.pin()) };
         let d0 = unsafe { AnyOutputPin::new(d0_pin.pin()) };
 
-        let zc_driver = PinDriver::input(zc);
         // Setup PSM with the zero-crossing pin and control pin
-        setup_psm(zc_driver.unwrap(), PinDriver::output(d0).unwrap());
+        setup_psm(PinDriver::input(zc)?, PinDriver::output(d0)?)?;
 
         let three_way_valve = Arc::new(Mutex::new(PinDriver::output(three_way_valve_pin)?));
 
@@ -173,14 +175,14 @@ impl<'a> Board<'a> {
 
         let new_service = server.create_service(uuid_service);
 
-        ble_advertiser
-            .lock()
-            .set_data(
-                BLEAdvertisementData::new()
-                    .name(service_name)
-                    .add_service_uuid(uuid_service),
-            )
-            .unwrap();
+        // Keep one stable device name; the newest service is advertised.
+        if let Err(e) = ble_advertiser.lock().set_data(
+            BLEAdvertisementData::new()
+                .name(BLE_DEVICE_NAME)
+                .add_service_uuid(uuid_service),
+        ) {
+            log::error!("Failed to set BLE advertisement for {}: {:?}", service_name, e);
+        }
         self.ble_services
             .insert(String::from(service_name), new_service.clone());
         new_service
@@ -211,10 +213,20 @@ impl<'a> Board<'a> {
         new_characteristic
     }
     pub fn set_three_way_valve_on(&mut self) {
-        self.three_way_valve.lock().unwrap().set_high().unwrap();
+        self.set_three_way_valve(true);
     }
     pub fn set_three_way_valve_off(&mut self) {
-        self.three_way_valve.lock().unwrap().set_low().unwrap();
+        self.set_three_way_valve(false);
+    }
+    fn set_three_way_valve(&mut self, open: bool) {
+        let mut valve = match self.three_way_valve.lock() {
+            Ok(v) => v,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let result = if open { valve.set_high() } else { valve.set_low() };
+        if let Err(e) = result {
+            log::error!("Failed to switch three-way valve (open={}): {:?}", open, e);
+        }
     }
 
     fn set_max6675(
@@ -223,12 +235,10 @@ impl<'a> Board<'a> {
         sck_pin: Gpio4,
         spi: SPI2,
         dummy_mosi:Gpio22,
-    ) -> Max6675<SpiDeviceDriver<'a, SpiDriver<'a>>, SpiError> {
-        println!("Starting SPI loopback test");
+    ) -> Result<Max6675<SpiDeviceDriver<'a, SpiDriver<'a>>, SpiError>, Error> {
         let config = Config::new().baudrate(Hertz(4_300_000)).data_mode(MODE_1);
         let sck_output = unsafe { AnyOutputPin::new(sck_pin.pin()) };
         let so_output = unsafe { AnyInputPin::new(so_pin.pin()) };
-        let dummy_mosi_output = unsafe { AnyOutputPin::new(dummy_mosi.pin()) };
 
         let driver = SpiDriver::new::<SPI2>(
             spi,
@@ -236,13 +246,11 @@ impl<'a> Board<'a> {
             dummy_mosi,
             Some(so_output),
             &SpiDriverConfig::new(),
-        )
-        .unwrap();
+        )?;
 
-        let device = SpiDeviceDriver::new(driver, Some(cs_pin), &config).unwrap();
+        let device = SpiDeviceDriver::new(driver, Some(cs_pin), &config)?;
 
-        let max = Max6675::new(device).unwrap();
-        return max;
+        Max6675::new(device).map_err(|e| anyhow::anyhow!("Failed to init MAX6675: {:?}", e))
     }
 }
 
@@ -260,15 +268,17 @@ impl<'a> fmt::Debug for Board<'a> {
 fn setup_psm(
     zero_crossing_pin: PinDriver<'static, AnyInputPin, Input>,
     d0_pin: PinDriver<'static, AnyOutputPin, Output>,
-) {
+) -> Result<(), Error> {
     let id = 0;
     let d = DimmerDevice::new(id, d0_pin);
     // Create Power management
-    let _ddm = DevicesDimmerManager::init(DevicesDimmerManagerConfig::default_50_hz(
+    DevicesDimmerManager::init(DevicesDimmerManagerConfig::default_50_hz(
         zero_crossing_pin,
         vec![d],
     ))
-    .unwrap();
+    .map_err(|e| anyhow::anyhow!("Failed to init pump dimmer: {:?}", e))?;
+    // Without this the dimmer never re-arms and the pump only fires once.
+    psm::start_zero_crossing_thread()
 }
 
 fn setup_ble_server(
@@ -288,9 +298,9 @@ fn setup_ble_server(
         // Print connected client data
         println!("{:?}", clntdesc);
         // Update connection parameters
-        server
-            .update_conn_params(clntdesc.conn_handle(), 24, 48, 0, 60)
-            .unwrap();
+        if let Err(e) = server.update_conn_params(clntdesc.conn_handle(), 24, 48, 0, 60) {
+            log::error!("Failed to update BLE connection params: {:?}", e);
+        }
     });
 
     // Define server disconnect behaviour
@@ -302,14 +312,13 @@ fn setup_ble_server(
     let heartbeat_service = server.create_service(heartbeat_uuid);
     ble_services.insert(String::from("heartbeat"), heartbeat_service.clone());
 
-    ble_advertiser
-        .lock()
-        .set_data(
-            BLEAdvertisementData::new()
-                .name("ESP32 Server heartbeat")
-                .add_service_uuid(heartbeat_uuid),
-        )
-        .unwrap();
+    if let Err(e) = ble_advertiser.lock().set_data(
+        BLEAdvertisementData::new()
+            .name(BLE_DEVICE_NAME)
+            .add_service_uuid(heartbeat_uuid),
+    ) {
+        log::error!("Failed to set BLE advertisement: {:?}", e);
+    }
 
     ble_device
 }

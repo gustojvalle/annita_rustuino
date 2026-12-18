@@ -1,15 +1,17 @@
 use crate::{
     actuators::pump::{set_pump_off, set_pump_pressure},
     board::board::Board,
-    functional::{
-        espresso,
-        espresso_state::{push_snapshot, EspressoStateSnapshot},
+    functional::espresso_state::{
+        clear_snapshots, publish_snapshot, push_snapshot, EspressoStateSnapshot,
     },
-    BOARD, ESPRESSO_SYSTEM_STACK,
 };
-use esp32_nimble::utilities::mutex::MutexGuard;
 use once_cell::sync::OnceCell;
-use std::{sync::Mutex, thread, time::Duration};
+use std::{sync::Mutex, time::Duration};
+
+/// Control loop period during a shot. Kept above the MAX6675's ~220 ms
+/// conversion time: reading it faster restarts the conversion and the
+/// temperature never updates.
+const SHOT_LOOP_PERIOD: Duration = Duration::from_millis(250);
 
 #[derive(Debug, PartialEq)]
 pub enum EspressoType {
@@ -61,34 +63,40 @@ pub fn init_espresso_config() {
         _shot_config: ShotConfig::default(),
     };
 
-    ESPRESSO_CONFIG.set(Mutex::new(config)).unwrap();
+    if ESPRESSO_CONFIG.set(Mutex::new(config)).is_err() {
+        log::warn!("Espresso config was already initialized");
+    }
 }
 static ESPRESSO_CONFIG: OnceCell<Mutex<EspressoConfig>> = OnceCell::new();
-pub fn do_analog_espresso(config: &EspressoConfig, board: &mut Board) {
-    println!("doing analog espresso");
-    let mut button_state = board.get_button_state();
-    while button_state {
-        button_state = board.get_button_state();
-        board.set_three_way_valve_on();
 
-        if !button_state {
-            board.set_three_way_valve_off();
-            set_pump_off();
-            break;
-        }
-        println!("Making espresso");
-        // Simulate making espresso
-        println!("thread sleep");
-        let espresso_snapshot = EspressoStateSnapshot::get_state(board).unwrap();
-        push_snapshot(espresso_snapshot.clone());
-        println!("get espresso_snapshot {:?}", espresso_snapshot);
+/// Brew while the brew button is held. The pump and valve are always switched
+/// off when this returns, whether the button was released or a sensor failed.
+pub fn do_analog_espresso(config: &EspressoConfig, board: &mut Board) {
+    log::info!("Starting analog espresso");
+    clear_snapshots();
+    board.set_three_way_valve_on();
+
+    while board.get_button_state() {
+        let snapshot = match EspressoStateSnapshot::get_state(board) {
+            Ok(s) => s,
+            Err(e) => {
+                log::error!("Aborting shot, failed to read sensors: {:?}", e);
+                break;
+            }
+        };
         set_pump_pressure(
             &config._shot_config.pressure,
             &config._shot_config.flow_restriction,
-            &espresso_snapshot,
+            &snapshot,
         );
-        std::thread::sleep(Duration::from_secs(1));
+        publish_snapshot(board, &snapshot);
+        push_snapshot(snapshot);
+        std::thread::sleep(SHOT_LOOP_PERIOD);
     }
+
+    set_pump_off();
+    board.set_three_way_valve_off();
+    log::info!("Espresso finished");
 }
 
 pub fn do_auto_espresso(config: &EspressoConfig) {
@@ -101,16 +109,16 @@ pub fn do_auto_espresso_with_pressure_profile(config: EspressoConfig) {
 
 pub fn do_espresso(board: &mut Board) {
     if let Some(config_lock) = ESPRESSO_CONFIG.get() {
-        let config = config_lock.lock().unwrap();
-        println!("config {:?}", config);
+        let config = match config_lock.lock() {
+            Ok(c) => c,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        log::info!("config {:?}", config);
         match config.initialisation_type {
-            InitialisationType::AnalogButton => {
-                println!("doing analog espresso");
-                do_analog_espresso(&config, board)
-            }
+            InitialisationType::AnalogButton => do_analog_espresso(&config, board),
             InitialisationType::Program => do_auto_espresso(&config),
         }
     } else {
-        println!("EspressoConfig is not initialized");
+        log::error!("EspressoConfig is not initialized");
     }
 }

@@ -27,7 +27,10 @@ pub struct MachineSnapshot {
 impl MachineSnapshot {
     fn get_machine_snapshot(board: &mut Board) -> Result<MachineSnapshot> {
         Ok(MachineSnapshot {
-            boiler_temp: read_temperature(board)?,
+            boiler_temp: read_temperature(board).unwrap_or_else(|e| {
+                log::error!("Failed to read boiler temperature: {:?}", e);
+                0.0
+            }),
             // TODO set the pump_state reading,
             pump_state: 0.0,
             // TODO set the  valve state reading,
@@ -51,12 +54,12 @@ pub struct CoffeeMachineConfig {
 }
 
 impl CoffeeMachineConfig {
-    pub fn default(board: &mut Board) -> CoffeeMachineConfig {
-        CoffeeMachineConfig {
+    pub fn default(board: &mut Board) -> Result<CoffeeMachineConfig> {
+        Ok(CoffeeMachineConfig {
             brew_temp_setpoint: 90,
             is_steam: false,
             mode: MachineMode::ManualBrew,
-            machine_snapshot: MachineSnapshot::get_machine_snapshot(board).unwrap(),
-        }
+            machine_snapshot: MachineSnapshot::get_machine_snapshot(board)?,
+        })
     }
 }

@@ -1,58 +1,44 @@
-use once_cell::sync::OnceCell;
-use rbd_dimmer::wait_zero_crossing;
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+//! Pump phase control (PSM) support on top of `rbd_dimmer`.
+//!
+//! `rbd_dimmer` drives the triac from an ISR timer, but it only re-arms on a
+//! zero crossing when somebody calls `rbd_dimmer::wait_zero_crossing()` for
+//! every half-cycle. Without that loop the pump fires once and then never
+//! again, so `start_zero_crossing_thread` must run for the pump to work.
 
-struct CPSState {
-    last_time: Instant,
-    click_counter: u32,
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::thread;
+
+use crate::actuators::pump::{MAX_PUMP_CLICKS_PER_SECOND, PUMP_RANGE};
+
+/// Last power (0..=PUMP_RANGE) commanded to the pump.
+static PUMP_POWER: AtomicU8 = AtomicU8::new(0);
+
+/// Spawn the thread that waits for every mains zero crossing and resets the
+/// dimmer tick counter. Must be called once, after `DevicesDimmerManager::init`.
+pub fn start_zero_crossing_thread() -> anyhow::Result<()> {
+    thread::Builder::new()
+        .name("psm-zero-cross".into())
+        .stack_size(4096)
+        .spawn(|| loop {
+            if let Err(e) = rbd_dimmer::wait_zero_crossing() {
+                log::error!("Zero-crossing wait failed: {:?}", e);
+                thread::sleep(std::time::Duration::from_millis(100));
+            }
+        })?;
+    Ok(())
 }
 
-static CPS_STATE: OnceCell<Mutex<CPSState>> = OnceCell::new();
-
-pub fn initialize() {
-    let _ = CPS_STATE.set(Mutex::new(CPSState {
-        last_time: Instant::now(),
-        click_counter: 0,
-    }));
+pub fn record_pump_power(power: u8) {
+    PUMP_POWER.store(power, Ordering::Relaxed);
 }
 
-fn update_clicks() {
-    if let Some(state_mutex) = CPS_STATE.get() {
-        if let Ok(mut state) = state_mutex.lock() {
-            let _ = wait_zero_crossing();
-            state.click_counter += 1;
-        }
-    }
-}
-
+/// Estimated pump clicks per second.
+///
+/// The vibratory pump clicks once per mains cycle (50/s at 50 Hz). We have no
+/// click sensor, so this is estimated from the commanded power rather than
+/// measured. Gaggiuino measures it with pulse-skip PSM; with phase-angle
+/// dimming this is an approximation that needs validating on the machine.
 pub fn calculate_cps() -> i32 {
-    if let Some(state_mutex) = CPS_STATE.get() {
-        let start_time = Instant::now();
-        let duration = Duration::from_millis(100);
-
-        if let Ok(mut state) = state_mutex.lock() {
-            state.last_time = start_time;
-            state.click_counter = 0;
-        }
-
-        while Instant::now().duration_since(start_time) < duration {
-            update_clicks();
-            std::thread::sleep(Duration::from_millis(10));
-        }
-
-        if let Ok(state) = state_mutex.lock() {
-            let elapsed = Instant::now().duration_since(start_time).as_secs_f32();
-            let cps = if elapsed > 0.0 {
-                state.click_counter as i32 / elapsed as i32
-            } else {
-                0
-            };
-            cps
-        } else {
-            0
-        }
-    } else {
-        0
-    }
+    let power = PUMP_POWER.load(Ordering::Relaxed) as f32;
+    ((power / PUMP_RANGE as f32) * MAX_PUMP_CLICKS_PER_SECOND as f32).round() as i32
 }

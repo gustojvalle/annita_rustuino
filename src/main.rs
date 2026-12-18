@@ -1,80 +1,47 @@
-use anyhow::{bail, Result};
-use board::board::Board;
-use coffee_machine::config::CoffeeMachineConfig;
+use anyhow::Result;
 use esp32_nimble::{uuid128, NimbleProperties};
 use esp_idf_hal::gpio::Gpio19;
 use esp_idf_hal::gpio::Gpio2;
 use esp_idf_hal::gpio::PinDriver;
-use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_sys as _;
-use functional::espresso_state::EspressoStateSnapshot;
-use sensors::temperature;
+use esp_wifi_standard::board::board::Board;
+use esp_wifi_standard::coffee_machine::config::CoffeeMachineConfig;
+use esp_wifi_standard::functional::{self, espresso_state::EspressoStateSnapshot};
+use esp_wifi_standard::{BOARD, ESPRESSO_SYSTEM_STACK};
+use once_cell::sync::OnceCell;
 use serde::Deserialize;
-use serde::Serialize;
-// use functional::espresso::EspressoConfig;
-
-#[derive(Deserialize, Serialize)]
-struct Res {
-    led: Option<bool>,
-    temperature: u8,
-}
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-mod sensors {
-    pub mod flow;
-    pub mod pressure;
-    pub mod temperature;
+#[derive(Deserialize)]
+struct Res {
+    led: Option<bool>,
 }
 
-mod board {
-    pub mod board;
-}
-
-mod coffee_machine {
-    pub mod config;
-}
-
-mod connectivity {
-    pub mod bt;
-    // pub mod wifi;
-}
-
-mod functional {
-    pub mod espresso;
-    pub mod espresso_state;
-}
-
-mod actuators {
-    pub mod boiler;
-    pub mod psm;
-    pub mod pump;
-}
-
-use log::info;
-use once_cell::sync::OnceCell;
-
-static BOARD: OnceCell<Arc<Mutex<Board<'static>>>> = OnceCell::new();
-static ESPRESSO_SYSTEM_STACK: OnceCell<
-    Mutex<Vec<functional::espresso_state::EspressoStateSnapshot>>,
-> = OnceCell::new();
 static MACHINE_CONFIG: OnceCell<Arc<Mutex<CoffeeMachineConfig>>> = OnceCell::new();
 
-pub fn init_board() {
-    let board = Board::<'static>::init().unwrap();
-    BOARD.set(Arc::new(Mutex::new(board))).unwrap();
+/// How often the idle loop sends a sensor snapshot to the app.
+const IDLE_SNAPSHOT_PERIOD: Duration = Duration::from_secs(1);
+
+fn init_board() -> Result<()> {
+    let board = Board::<'static>::init()?;
+    BOARD
+        .set(Arc::new(Mutex::new(board)))
+        .map_err(|_| anyhow::anyhow!("BOARD already initialized"))
 }
 
-pub fn init_espresso_memory_stack() {
-    ESPRESSO_SYSTEM_STACK.set(Mutex::new(Vec::new())).unwrap();
+fn init_espresso_memory_stack() -> Result<()> {
+    ESPRESSO_SYSTEM_STACK
+        .set(Mutex::new(Vec::new()))
+        .map_err(|_| anyhow::anyhow!("ESPRESSO_SYSTEM_STACK already initialized"))
 }
 
-pub fn init_machine_config(board: &mut Board) {
-    let machine_configuration = CoffeeMachineConfig::default(board);
+fn init_machine_config(board: &mut Board) -> Result<()> {
+    let machine_configuration = CoffeeMachineConfig::default(board)?;
     MACHINE_CONFIG
         .set(Arc::new(Mutex::new(machine_configuration)))
-        .unwrap();
+        .map_err(|_| anyhow::anyhow!("MACHINE_CONFIG already initialized"))
 }
 
 fn init_bluetooth(
@@ -165,29 +132,6 @@ fn init_bluetooth(
         }
     });
 
-    // machine_config_publisher.lock().on_write(move |val| {
-    //     // let mut new_board = new_board_mutex.lock().unwrap();
-    //     log::info!(
-    //         "heres the configuration recv_data: {:?}, current_data: {:?}",
-    //         std::str::from_utf8(val.recv_data()),
-    //         std::str::from_utf8(val.current_data())
-    //     );
-    //     let rec_str = std::str::from_utf8(val.recv_data()).unwrap();
-    //     let json: Res = serde_json::from_str(&rec_str).unwrap();
-    //
-    //     // if json.led.unwrap() {
-    //     //     new_board
-    //     //         .onboard_led
-    //     //         .set_level(esp_idf_hal::gpio::Level::Low)
-    //     //         .unwrap();
-    //     // } else {
-    //     //     new_board
-    //     //         .onboard_led
-    //     //         .set_level(esp_idf_hal::gpio::Level::High)
-    //     //         .unwrap();
-    //     // };
-    // });
-
     match board.ble_device.get_advertising().lock().start() {
         Ok(_) => log::info!("Succesful ble init"),
         Err(err) => log::info!("Failed to init ble with error: {:?}", err),
@@ -195,120 +139,66 @@ fn init_bluetooth(
 }
 
 fn main() -> Result<()> {
-    let sysloop = EspSystemEventLoop::take().unwrap();
-
-    // Configure Advertiser Data
-    thread::sleep(Duration::from_secs(5));
-    init_espresso_memory_stack();
-    init_board();
-
-    // Link patches required for ESP-IDF
+    // Link patches and logging first, so nothing logged during init is lost.
     esp_idf_svc::sys::link_patches();
-
-    // Bind the log crate to the ESP Logging facilities
     esp_idf_svc::log::EspLogger::initialize_default();
 
-    log::info!("Hello, world!");
-    log::info!("Connecting to WiFi");
+    thread::sleep(Duration::from_secs(5));
+    init_espresso_memory_stack()?;
+    init_board()?;
+    log::info!("Board initialized");
 
-    // let sysloop_clone = sysloop.clone(); // Clone the event loop
-
-    let board_clone_main = match BOARD.get() {
-        Some(b) => b.clone(),
-        None => {
-            log::error!("BOARD not initialized");
-            return Err(anyhow::anyhow!("BOARD not initialized"));
-        }
-    };
+    let board_clone_main = BOARD
+        .get()
+        .ok_or_else(|| anyhow::anyhow!("BOARD not initialized"))?
+        .clone();
 
     functional::espresso::init_espresso_config();
-    log::info!("Connected, starting loop");
 
-    let mut board_main = match board_clone_main.lock() {
-        Ok(b) => b,
-        Err(e) => {
-            log::error!("Failed to lock BOARD: {:?}", e);
-            return Err(anyhow::anyhow!("Failed to lock BOARD: {:?}", e));
-        }
-    };
+    let mut board_main = board_clone_main
+        .lock()
+        .map_err(|e| anyhow::anyhow!("Failed to lock BOARD: {:?}", e))?;
 
-    init_machine_config(&mut board_main);
-    let machine_config = match MACHINE_CONFIG.get() {
-        Some(m) => m.clone(),
-        None => {
-            log::error!("MACHINE_CONFIG not initialized");
-            return Err(anyhow::anyhow!("MACHINE_CONFIG not initialized"));
-        }
+    init_machine_config(&mut board_main)?;
+    let machine_config_string = {
+        let machine_config = MACHINE_CONFIG
+            .get()
+            .ok_or_else(|| anyhow::anyhow!("MACHINE_CONFIG not initialized"))?;
+        let machine_lock = machine_config
+            .lock()
+            .map_err(|e| anyhow::anyhow!("Failed to lock MACHINE_CONFIG: {:?}", e))?;
+        serde_json::to_string(&*machine_lock)?
     };
 
-    let machine_lock = match machine_config.lock() {
-        Ok(m) => m,
-        Err(e) => {
-            log::error!("Failed to lock MACHINE_CONFIG: {:?}", e);
-            return Err(anyhow::anyhow!("Failed to lock MACHINE_CONFIG"));
-        }
-    };
-    let machine_config_string = match serde_json::to_string(&*machine_lock) {
-        Ok(s) => s,
-        Err(e) => {
-            log::error!("Failed to serialize machine config: {:?}", e);
-            return Err(anyhow::anyhow!("Failed to serialize machine config"));
-        }
-    };
     let mut onboard_led = board_main.onboard_led.clone();
     let mut three_way_valve = board_main.three_way_valve.clone();
-
     init_bluetooth(&mut board_main, &mut onboard_led, &mut three_way_valve);
 
     if let Some(config_char) = board_main.ble_characteristics.get("machine_configuration") {
-        let mut char_handle = config_char.lock();
-        char_handle.set_value(machine_config_string.as_bytes()).notify();
+        config_char
+            .lock()
+            .set_value(machine_config_string.as_bytes())
+            .notify();
     } else {
         log::error!("machine_configuration characteristic not found");
     }
 
-    // Main loop
-    log::info!("Connected, starting loop");
+    log::info!("Starting main loop");
+    let mut last_idle_snapshot = Instant::now() - IDLE_SNAPSHOT_PERIOD;
 
     loop {
-        //
-        // let pressure = match sensors::pressure::read_pressure(&mut *board_main) {
-        //     Ok(pressure) => pressure,
-        //     Err(_) => 0.0,
-        // };
-        //
-        // let espresso_snapshot = EspressoStateSnapshot::get_state(&mut board_main).unwrap();
-        // functional::espresso_state::push_snapshot(espresso_snapshot.clone());
-        //
-        // let json_data = serde_json::to_string(&espresso_snapshot).unwrap();
-        //
-        // let json_bytes = json_data.as_bytes();
-        //
-        // board_main
-        //     .ble_characteristics
-        //     .get("snapshot_state")
-        //     .unwrap()
-        //     .lock()
-        //     .set_value(&json_bytes)
-        //     .notify();
-
-        // // Borrow button state immutably
-        let button_state = board_main.get_button_state();
-        if button_state {
-            log::info!("making espresso");
-            functional::espresso::do_espresso(&mut *board_main);
-        }
-
-        if let Some(stack) = ESPRESSO_SYSTEM_STACK.get() {
-            let mut stack = stack.lock().expect("Failed to acquire lock");
-            if stack.len() > 2 {
-                stack.pop();
-                // eprintln!("Poped out from stack");
+        if board_main.get_button_state() {
+            log::info!("Brew button pressed");
+            functional::espresso::do_espresso(&mut board_main);
+        } else if last_idle_snapshot.elapsed() >= IDLE_SNAPSHOT_PERIOD {
+            // Keep the app's dashboard live while idle (temperature, pressure).
+            last_idle_snapshot = Instant::now();
+            match EspressoStateSnapshot::get_state(&mut board_main) {
+                Ok(snapshot) => functional::espresso_state::publish_snapshot(&board_main, &snapshot),
+                Err(e) => log::warn!("Failed to read idle snapshot: {:?}", e),
             }
-        } else {
-            eprintln!("ESPRESSO_SYSTEM_STACK is not initialized");
         }
-        // start_espresso_thread(board_clone_main.clone());
-        std::thread::sleep(Duration::from_millis(500));
+
+        thread::sleep(Duration::from_millis(100));
     }
 }

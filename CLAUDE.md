@@ -183,14 +183,11 @@ cargo build --features="esp-idf-svc/native"
 
 ## Related Projects (annita-control/)
 
-| Directory | Purpose | Status |
-|-----------|---------|--------|
-| **esp-wifi-standard** | Firmware (THIS) | WIP, 20 issues |
-| anitta_espresso_controls | ? | Unknown |
-| controls_app | Android UI | Unknown |
-| nrfannita | NRF52840 variant? | Unknown |
-| pico-annita | Raspberry Pi Pico? | Unknown |
-| esp-rs | Rust ESP learning | Learning project |
+| Directory | Purpose |
+|-----------|---------|
+| **annitta-firmware** | This firmware |
+| controls_app | Flutter tablet UI (BLE client) |
+| archive/ | Old experiments (nRF, Pico, esp-rs, old scanner app) |
 
 ---
 
