@@ -1,4 +1,4 @@
-use crate::actuators::psm::record_pump_power;
+use crate::actuators::psm;
 use crate::functional::espresso_state::EspressoStateSnapshot;
 
 pub const PRESSURE_INEFFICIENCY_COEFFICIENT: [f32; 7] =
@@ -136,14 +136,9 @@ fn set_pump_flow(
     }
 }
 
-// Paceholder functions for pump control, watchdog, etc.
 fn pump_set(val: u8) {
-    // rbd_dimmer computes `100 - val`, so anything above 100 would panic.
-    let val = val.min(PUMP_RANGE);
-    match rbd_dimmer::set_power(0, val) {
-        Ok(()) => record_pump_power(val),
-        Err(err) => log::error!("Failed to set pump power to {}: {:?}", val, err),
-    };
+    // PSM_RANGE == PUMP_RANGE == 100, as in Gaggiuino.
+    psm::set(val.min(PUMP_RANGE) as u32);
 }
 
 #[cfg(test)]

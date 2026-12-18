@@ -21,7 +21,6 @@ use esp_idf_svc::hal::prelude::Peripherals;
 use esp_idf_sys::{ble_uuid128_t, ble_uuid_any_t};
 use log::info;
 use max6675_hal::Max6675;
-use rbd_dimmer::{DevicesDimmerManager, DevicesDimmerManagerConfig, DimmerDevice};
 use serde_json::Map;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -117,11 +116,15 @@ impl<'a> Board<'a> {
         let pump_config = PumpConfig::default();
 
         // Create the zero-crossing pin and control pin
-        let zc = unsafe { AnyInputPin::new(zc_pin.pin()) };
+        let zc = unsafe { AnyIOPin::new(zc_pin.pin()) };
         let d0 = unsafe { AnyOutputPin::new(d0_pin.pin()) };
 
-        // Setup PSM with the zero-crossing pin and control pin
-        setup_psm(PinDriver::input(zc)?, PinDriver::output(d0)?)?;
+        // Pulse skip modulation on the zero-crossing and triac pins
+        // A missing zero-cross signal (e.g. on the bench without mains) disables
+        // the pump but must not stop the rest of the board (BLE, sensors).
+        if let Err(e) = psm::init(PinDriver::input(zc)?, PinDriver::output(d0)?) {
+            log::error!("Pump disabled: {:?}", e);
+        }
 
         let three_way_valve = Arc::new(Mutex::new(PinDriver::output(three_way_valve_pin)?));
 
@@ -263,22 +266,6 @@ impl<'a> fmt::Debug for Board<'a> {
             .field("button_state", &self.button_state)
             .finish()
     }
-}
-
-fn setup_psm(
-    zero_crossing_pin: PinDriver<'static, AnyInputPin, Input>,
-    d0_pin: PinDriver<'static, AnyOutputPin, Output>,
-) -> Result<(), Error> {
-    let id = 0;
-    let d = DimmerDevice::new(id, d0_pin);
-    // Create Power management
-    DevicesDimmerManager::init(DevicesDimmerManagerConfig::default_50_hz(
-        zero_crossing_pin,
-        vec![d],
-    ))
-    .map_err(|e| anyhow::anyhow!("Failed to init pump dimmer: {:?}", e))?;
-    // Without this the dimmer never re-arms and the pump only fires once.
-    psm::start_zero_crossing_thread()
 }
 
 fn setup_ble_server(
