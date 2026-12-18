@@ -139,10 +139,13 @@
     </div>
 
     <div class="panel">
-      <h2>Puck &amp; boiler</h2>
+      <h2>Shot settings, puck &amp; boiler</h2>
       <div class="row"><span>Grind</span><span class="desc" id="grindLabel"></span></div>
       <input type="range" id="grind" min="0" max="1" step="0.01">
       <div class="row"><span class="desc">coarse (gusher)</span><span class="desc">fine (choked)</span></div>
+      <div class="row" style="margin-top:10px"><span>Flow restriction</span><span class="desc" id="flowCapLabel"></span></div>
+      <input type="range" id="flowCap" min="0" max="6" step="0.1">
+      <div class="row"><span class="desc">0 = no limit</span><span class="desc">6 ml/s</span></div>
       <div class="buttons" style="margin-top:10px">
         <button class="small" id="newShot">New puck &amp; empty cup</button>
         <button class="small" id="cold">Cold start (22 °C)</button>
@@ -223,6 +226,7 @@ $('newShot').onclick = () => control({ new_shot: true });
 $('cold').onclick = () => control({ boiler_temp: 22 });
 $('hot').onclick = () => control({ boiler_temp: 94 });
 $('grind').oninput = (e) => control({ grind: parseFloat(e.target.value) });
+$('flowCap').oninput = (e) => control({ flow_restriction: parseFloat(e.target.value) });
 document.querySelectorAll('[data-fault]').forEach((el) => {
   el.onchange = () => control({ [el.dataset.fault]: el.checked });
 });
@@ -261,7 +265,7 @@ function render(s) {
   // Tiles
   const pub = s.published;
   $('pSensor').textContent = pub ? pub.pressure.toFixed(1) + ' bar' : '–';
-  $('pTarget').textContent = `target ${c.target_pressure} bar, flow cap ${c.flow_restriction} ml/s`;
+  $('pTarget').textContent = `target ${c.target_pressure} bar, flow cap ${c.flow_restriction > 0 ? c.flow_restriction.toFixed(1) + ' ml/s' : 'none'}`;
   $('tSensor').textContent = inp.fault_thermocouple ? 'no reading' : (pub ? pub.boiler_temp.toFixed(2) + ' °C' : '–');
   $('tTrue').textContent = `true ${p.boiler_temp.toFixed(1)} °C`;
   $('power').textContent = p.pump_power + '%';
@@ -288,6 +292,8 @@ function render(s) {
 
   // Controls
   if (document.activeElement !== $('grind')) $('grind').value = inp.grind;
+  if (document.activeElement !== $('flowCap')) $('flowCap').value = c.flow_restriction;
+  $('flowCapLabel').textContent = c.flow_restriction > 0 ? c.flow_restriction.toFixed(1) + ' ml/s max' : 'no limit';
   $('grindLabel').textContent = `puck resistance ${p.puck_resistance.toFixed(1)} bar per ml/s`;
   document.querySelectorAll('[data-fault]').forEach((el) => setToggle(el, inp[el.dataset.fault]));
 
