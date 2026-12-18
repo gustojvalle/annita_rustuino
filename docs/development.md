@@ -109,6 +109,10 @@ Directory** to `site`. `site/vercel.json` serves `public/` with no build step.
   by their path from `docs/` (`../core/src/pump.rs`). Both work on GitHub and
   on the website.
 - Diagrams are SVG files in `docs/diagrams/`, embedded as images. They are
-  drawn by `site/docgen/diagrams.py`: edit it, then run
-  `python3 site/docgen/diagrams.py docs/diagrams`.
+  drawn by `site/art/diagrams.py`: edit it, then run
+  `python3 site/art/diagrams.py docs/diagrams`.
 - Re-run `site/build.sh` and commit `site/public/` with the change.
+- The website's look lives in `site/public/assets/`: `pixel.css` (the
+  theme), `pixel-font.js` (pixel headings) and `voxel-machine.js` (the 3D
+  model on the home page). Pixel icons are drawn by `site/art/icons.py`:
+  `python3 site/art/icons.py site/public/assets/icons`.

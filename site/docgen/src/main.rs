@@ -119,7 +119,12 @@ fn sidebar(docs: &[Doc], current: &str) -> String {
     for d in docs {
         let label = if d.slug == "README" { "Overview" } else { d.title.as_str() };
         let class = if d.slug == current { " class=\"current\"" } else { "" };
-        s.push_str(&format!("<li><a{class} href=\"{}\">{}</a></li>", page_url(&d.slug), escape(label)));
+        let icon = if d.slug == "README" { "overview" } else { d.slug.as_str() };
+        s.push_str(&format!(
+            "<li><a{class} href=\"{}\"><img src=\"/assets/icons/{icon}.svg\" alt=\"\">{}</a></li>",
+            page_url(&d.slug),
+            escape(label)
+        ));
     }
     s.push_str("</ul>");
     s

@@ -5,356 +5,270 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Annita Control: pressure profiling for a home espresso machine</title>
 <meta name="description" content="ESP32 firmware in Rust, a Flutter tablet app and a browser simulator that add pressure and flow profiling to a single-boiler espresso machine.">
+<link rel="icon" href="/assets/icons/logo.svg">
+<link rel="stylesheet" href="/assets/pixel.css">
 <style>
-  :root {
-    --bg: #17120f; --panel: #221b16; --panel-2: #2b231d; --line: #3a2f27;
-    --text: #f1e7dd; --muted: #a8988a; --accent: #d9a066; --green: #6cc28b;
-    --red: #e0675a; --blue: #6aa7d8; --amber: #e5b54d;
-    --max: 980px;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  a { color: var(--accent); }
-  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; }
-  code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
-  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-    padding: 14px 16px; overflow-x: auto; line-height: 1.45; }
-  pre code { background: none; padding: 0; }
-
-  nav { position: sticky; top: 0; z-index: 10; background: rgba(23, 18, 15, 0.92);
-    backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
-  nav .inner { max-width: var(--max); margin: 0 auto; padding: 10px 22px; display: flex;
-    gap: 18px; align-items: center; overflow-x: auto; white-space: nowrap; font-size: 14px; }
-  nav .brand { font-weight: 700; color: var(--text); text-decoration: none; margin-right: auto; }
-  nav a { color: var(--muted); text-decoration: none; }
-  nav a:hover { color: var(--text); }
-  nav .try { color: var(--bg); background: var(--accent); padding: 5px 12px; border-radius: 999px; font-weight: 600; }
-  nav .try:hover { color: var(--bg); filter: brightness(1.1); }
-
-  main { max-width: var(--max); margin: 0 auto; padding: 0 22px 80px; }
-  section { padding-top: 56px; }
-  h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.1; margin: 0 0 16px; letter-spacing: -0.02em; }
-  h2 { font-size: 26px; margin: 0 0 14px; letter-spacing: -0.01em; }
-  h3 { font-size: 18px; margin: 26px 0 8px; }
-  p { margin: 0 0 14px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 0 22px; }
+  section { padding-top: 70px; }
+  .lead { font-size: 18px; color: #d9def5; max-width: 620px; }
   .muted { color: var(--muted); }
-  .lead { font-size: 19px; color: #d8cabd; max-width: 720px; }
-
-  .hero { padding-top: 64px; }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-  .btn { display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 600; text-decoration: none; }
-  .btn.primary { background: var(--accent); color: var(--bg); }
-  .btn.secondary { border: 1px solid var(--line); color: var(--text); }
-  .btn:hover { filter: brightness(1.08); }
+  .more { margin: 14px 0 0; font: 700 13px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+  .more a { text-decoration: none; }
+  .more a::before { content: "▶ "; }
+  .section-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .section-head img { width: 40px; height: 40px; }
+  .section-head h2 { margin: 0; font-size: 22px; }
+  .kicker { font: 700 12px var(--mono); color: var(--accent); letter-spacing: .14em; text-transform: uppercase; margin: 0 0 8px; }
 
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 8px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-  .card h3 { margin: 0 0 6px; font-size: 16px; }
-  .card p { margin: 0; color: #d1c3b6; font-size: 15px; }
+  /* hero */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 36px; align-items: center; padding-top: 46px; }
+  .hero h1 { margin: 0 0 16px; font-size: 44px; }
+  .hero .sub { font: 700 15px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--accent-3); margin: 0 0 16px; }
+  .stage { padding: 14px; background: #0b0e1a; }
+  .stage canvas { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; image-rendering: crisp-edges;
+    cursor: grab; touch-action: none; outline: none; }
+  .stage canvas:active { cursor: grabbing; }
+  .hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; font: 700 13px var(--mono); text-transform: uppercase; }
+  .hud div { background: var(--ink); padding: 7px 10px; color: var(--muted); }
+  .hud b { display: block; color: var(--accent-3); font-size: 18px; letter-spacing: .04em; }
+  .hud .on b { color: var(--green); }
+  .stage-hint { margin: 8px 2px 0; font: 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 
-  table { width: 100%; border-collapse: collapse; margin: 8px 0 18px; font-size: 15px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .table-wrap { overflow-x: auto; }
+  .warning { margin-top: 30px; }
 
-  .diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0 18px; }
-  .diagram svg { width: 100%; height: auto; display: block; }
+  /* feature cards */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { padding: 18px; }
+  .card img { width: 48px; height: 48px; margin-bottom: 10px; }
+  .card h3 { margin: 0 0 6px; font: 700 15px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--accent-3); }
+  .card p { margin: 0; color: #cdd3ee; font-size: 15px; }
 
-  .status { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
-  .status ul { margin: 0; padding-left: 20px; }
-  .status li { margin: 4px 0; }
-  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; margin-bottom: 8px; }
-  .tag.ok { background: #2f4a37; color: var(--green); }
-  .tag.todo { background: #4a3d1f; color: var(--amber); }
-  .more { margin-top: 4px; font-weight: 600; }
-  .warning { margin-top: 28px; padding: 12px 16px; border-left: 3px solid var(--red); background: #2a1d1a;
-    border-radius: 0 8px 8px 0; color: #e8d6cc; font-size: 15px; }
-  .docgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .docgrid a { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-    padding: 14px 16px; text-decoration: none; color: var(--text); }
-  .docgrid a:hover { border-color: var(--accent); }
-  .docgrid span { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+  /* two-column explainer rows */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+  .split img.diagram { width: 100%; height: auto; display: block; border: var(--u) solid var(--ink); background: var(--ink); }
+  .split p { color: #d9def5; }
 
-  footer { border-top: 1px solid var(--line); margin-top: 60px; padding: 24px 22px; color: var(--muted); font-size: 14px; }
-  footer .inner { max-width: var(--max); margin: 0 auto; }
+  /* pin table */
+  .pins td:nth-child(2) { font-family: var(--mono); color: var(--accent-3); white-space: nowrap; }
+
+  /* inventory (parts) */
+  .inventory { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .slot { padding: 12px; display: flex; gap: 10px; align-items: flex-start; }
+  .slot .qty { flex: none; font: 700 13px var(--mono); color: var(--ink); background: var(--accent); padding: 2px 6px; }
+  .slot b { display: block; font: 700 13px var(--mono); text-transform: uppercase; letter-spacing: .03em; }
+  .slot span { font-size: 13px; color: var(--muted); }
+
+  /* quest log */
+  .quests { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .quests .px { padding: 18px; }
+  .quests ul { list-style: none; margin: 10px 0 0; padding: 0; }
+  .quests li { padding: 5px 0 5px 34px; position: relative; }
+  .quests li::before { position: absolute; left: 0; top: 4px; font: 700 14px var(--mono); }
+  .quests .done li::before { content: "[x]"; color: var(--green); }
+  .quests .todo li::before { content: "[ ]"; color: var(--amber); }
+
+  /* level select (docs) */
+  .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .level { display: flex; gap: 12px; align-items: center; padding: 14px; text-decoration: none; color: var(--text); }
+  .level img { width: 40px; height: 40px; flex: none; }
+  .level b { display: block; font: 700 13px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+  .level span { font-size: 13px; color: var(--muted); }
+  .level:hover { background: var(--panel-2); color: var(--text); }
+  .level:hover b { color: var(--accent-3); }
+  .level .n { margin-left: auto; font: 700 12px var(--mono); color: var(--accent); }
+
+  pre { margin: 0; }
+
+  @media (max-width: 900px) {
+    .hero, .split { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 32px; }
+  }
 </style>
 </head>
 <body>
 
-<nav>
-  <div class="inner">
-    <a class="brand" href="#top">Annita Control</a>
+<header class="topbar"><div class="inner">
+  <a class="brand" href="#top"><img src="/assets/icons/logo.svg" alt="">Annita Control</a>
+  <nav>
     <a href="/docs/">Docs</a>
-    <a href="#how">How it works</a>
+    <a href="#how">How</a>
     <a href="#pump">Pump</a>
     <a href="#profiles">Profiles</a>
-    <a href="#protocol">Protocol</a>
-    <a href="#app">App</a>
-    <a href="#status">Status</a>
     <a href="#parts">Parts</a>
-    <a href="#run">Run it</a>
-    <a class="try" href="/simulator">Try the simulator</a>
-  </div>
-</nav>
+    <a href="#status">Status</a>
+    <a href="https://github.com/gustojvalle/controls_app" rel="noopener">App</a>
+  </nav>
+  <a class="btn" href="/simulator">▶ Simulator</a>
+</div></header>
 
-<main id="top">
+<main id="top" data-pixel-headings>
+
   <section class="hero">
-    <h1>Pressure profiling for a single&#8209;boiler espresso machine</h1>
-    <p class="lead">Annita Control replaces the on/off brew circuit of a Lelit Anita with an ESP32 running
-      Rust firmware. It shapes every shot by pressure or flow, phase by phase, and is driven from a
-      tablet app over Bluetooth. A simulator runs the same control code against a modelled machine,
-      in your browser.</p>
-    <div class="actions">
-      <a class="btn primary" href="/simulator">Try the simulator &rarr;</a>
-      <a class="btn secondary" href="/docs/">Read the docs</a>
-      <a class="btn secondary" href="https://github.com/gustojvalle/controls_app" rel="noopener">Tablet app repo</a>
+    <div>
+      <p class="kicker">ESP32 · Rust · Flutter · open source</p>
+      <h1>Annita Control</h1>
+      <p class="sub">Pressure profiling for a single&#8209;boiler espresso machine</p>
+      <p class="lead">An ESP32 running Rust firmware takes over the pump and the three&#8209;way valve of a Lelit
+        Anita, and shapes every shot by pressure or flow, phase by phase. A tablet app drives it over
+        Bluetooth, and a simulator runs the same control code in your browser.</p>
+      <div class="actions">
+        <button class="btn" id="pull" type="button">☕ Pull a shot</button>
+        <a class="btn alt" href="/simulator">▶ Try the simulator</a>
+        <a class="btn alt" href="/docs/">Read the docs</a>
+      </div>
     </div>
-    <p class="warning"><strong>At your own risk.</strong> This project modifies a mains-powered machine
-      that holds pressurised hot water. It is a hobby project, not a certified product, and the authors
-      accept no liability for any damage or injury. <a href="/docs/disclaimer/">Read the disclaimer</a>.</p>
+    <div>
+      <div class="stage px">
+        <canvas id="machine" tabindex="0" aria-label="A 3D pixel model of a single-boiler espresso machine. Drag or use the arrow keys to turn it."></canvas>
+        <div class="hud" aria-live="polite">
+          <div id="hud-state">State<b>Idle</b></div>
+          <div>Pressure<b id="hud-bar">0.0 bar</b></div>
+          <div>Shot<b id="hud-time">0 s</b></div>
+        </div>
+      </div>
+      <p class="stage-hint">Drag or use the arrow keys to turn it · press <i>Pull a shot</i></p>
+    </div>
   </section>
+
+  <p class="warning"><strong>At your own risk.</strong> This project modifies a mains&#8209;powered machine that
+    holds pressurised hot water. It is a hobby project, not a certified product, and the authors accept no
+    liability for any damage or injury. <a href="/docs/disclaimer/">Read the disclaimer</a>.</p>
 
   <section>
     <div class="cards">
-      <div class="card"><h3>Shot profiles</h3><p>Up to 12 phases, each holding a pressure or a flow,
-        ramping with a curve and ending on time, pressure, flow, weight or water pumped.</p></div>
-      <div class="card"><h3>Gaggiuino&#8209;style pump control</h3><p>The vibratory pump is driven by pulse
-        skipping, with a pump model that turns clicks into flow, the approach proven by Gaggiuino.</p></div>
-      <div class="card"><h3>Tablet app</h3><p>Live pressure, flow and weight charts, a profile editor, and
-        start/stop from the app, with the machine's own brew switch still in charge.</p></div>
-      <div class="card"><h3>Same code, simulated</h3><p>The control logic is a hardware&#8209;independent Rust
-        crate. The firmware, the desktop simulator and this website all run it.</p></div>
+      <div class="card px"><img class="pix" src="/assets/icons/profiles.svg" alt=""><h3>Shot profiles</h3>
+        <p>Up to 12 phases, each holding a pressure or a flow, ramping along a curve and ending on time,
+          pressure, flow, weight or water pumped.</p></div>
+      <div class="card px"><img class="pix" src="/assets/icons/pump-control.svg" alt=""><h3>Pulse&#8209;skip pump</h3>
+        <p>The vibratory pump runs on whole mains cycles, and a pump model turns the measured clicks into flow,
+          following Gaggiuino.</p></div>
+      <div class="card px"><img class="pix" src="/assets/icons/ble-protocol.svg" alt=""><h3>Tablet app</h3>
+        <p>Live charts, a profile editor and start/stop over Bluetooth, with the machine's own brew switch still
+          in charge. <a href="https://github.com/gustojvalle/controls_app" rel="noopener">Own repo</a>.</p></div>
+      <div class="card px"><img class="pix" src="/assets/icons/simulator.svg" alt=""><h3>Same code, simulated</h3>
+        <p>The control logic is a hardware&#8209;independent Rust crate. The firmware, the desktop simulator and
+          this website all run it.</p></div>
     </div>
   </section>
 
   <section id="how">
-    <h2>How it fits together</h2>
-    <p>Everything that decides what the pump and valve do lives in one crate, <code>annita-core</code>.
-      It only talks to the machine through a small interface: read pressure, temperature and flow, read
-      the brew switch, set the pump power, open or close the valve. On the machine that interface is the
-      ESP32's pins; in the simulator it is a physics model.</p>
-    <div class="diagram">
-      <svg viewBox="0 0 900 300" role="img" aria-label="The tablet app talks Bluetooth to the ESP32 firmware, which runs annita-core and drives the machine's pump, valve and sensors. The simulator runs the same annita-core against a modelled machine and speaks the same protocol over HTTP.">
-        <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 z" fill="#a8988a"/>
-          </marker>
-        </defs>
-        <style>
-          .box { fill: #2b231d; stroke: #4a3d33; stroke-width: 1.5; }
-          .core { fill: #3a2b1d; stroke: #d9a066; stroke-width: 1.5; }
-          .t { fill: #f1e7dd; font: 600 15px -apple-system, sans-serif; }
-          .s { fill: #a8988a; font: 13px -apple-system, sans-serif; }
-          .l { stroke: #a8988a; stroke-width: 1.5; fill: none; }
-        </style>
-        <rect class="box" x="20" y="105" width="170" height="90" rx="10"/>
-        <text class="t" x="105" y="142" text-anchor="middle">Tablet app</text>
-        <text class="s" x="105" y="164" text-anchor="middle">Flutter</text>
-
-        <rect class="box" x="290" y="20" width="300" height="120" rx="10"/>
-        <text class="t" x="440" y="48" text-anchor="middle">ESP32 firmware</text>
-        <rect class="core" x="330" y="62" width="220" height="56" rx="8"/>
-        <text class="t" x="440" y="88" text-anchor="middle">annita-core</text>
-        <text class="s" x="440" y="107" text-anchor="middle">controller · profiles · pump model</text>
-
-        <rect class="box" x="290" y="170" width="300" height="120" rx="10"/>
-        <text class="t" x="440" y="198" text-anchor="middle">Simulator (desktop or browser)</text>
-        <rect class="core" x="330" y="212" width="220" height="56" rx="8"/>
-        <text class="t" x="440" y="238" text-anchor="middle">annita-core</text>
-        <text class="s" x="440" y="257" text-anchor="middle">the same crate, unchanged</text>
-
-        <rect class="box" x="690" y="20" width="190" height="120" rx="10"/>
-        <text class="t" x="785" y="56" text-anchor="middle">Espresso machine</text>
-        <text class="s" x="785" y="80" text-anchor="middle">pump · 3&#8209;way valve</text>
-        <text class="s" x="785" y="100" text-anchor="middle">pressure · thermocouple</text>
-        <text class="s" x="785" y="120" text-anchor="middle">brew switch</text>
-
-        <rect class="box" x="690" y="170" width="190" height="120" rx="10"/>
-        <text class="t" x="785" y="206" text-anchor="middle">Machine model</text>
-        <text class="s" x="785" y="230" text-anchor="middle">pump strokes · puck</text>
-        <text class="s" x="785" y="250" text-anchor="middle">boiler · sensor faults</text>
-
-        <path class="l" d="M190,135 C240,135 240,80 288,80" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
-        <text class="s" x="105" y="84" text-anchor="middle">&#8599; Bluetooth LE</text>
-        <path class="l" d="M190,165 C240,165 240,230 288,230" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
-        <text class="s" x="105" y="222" text-anchor="middle">&#8600; same protocol,</text>
-        <text class="s" x="105" y="240" text-anchor="middle">over HTTP (dev mode)</text>
-        <path class="l" d="M590,80 L688,80" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
-        <text class="s" x="612" y="72">GPIO</text>
-        <path class="l" d="M590,230 L688,230" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
-      </svg>
+    <div class="section-head"><img class="pix" src="/assets/icons/architecture.svg" alt=""><h2>How it fits together</h2></div>
+    <div class="split">
+      <div>
+        <p>Everything that decides what the pump and valve do lives in one crate, <code>annita-core</code>. It
+          reaches the machine only through a small interface: read pressure, temperature and flow, read the brew
+          switch, set the pump power, open or close the valve.</p>
+        <p>On the machine that interface is the ESP32's pins. In the simulator it is a physics model. Every
+          250&nbsp;ms the controller reads the sensors, asks the active profile for a target, sets the pump, and
+          sends the app a snapshot.</p>
+        <p class="more"><a href="/docs/architecture/">Architecture and code walkthrough</a></p>
+      </div>
+      <img class="diagram" src="/docs/diagrams/system.svg" alt="The tablet app talks Bluetooth to the ESP32 firmware, which runs annita-core and drives the machine; the simulator runs the same annita-core against a model.">
     </div>
-    <p>The controller runs every 250&nbsp;ms. It reads the sensors, asks the active profile for the current
-      target, sets the pump power, and publishes a snapshot (pressure, temperature, pump flow, weight, shot
-      state) that the app charts live.</p>
-    <p class="more"><a href="/docs/architecture/">Architecture and code walkthrough &rarr;</a></p>
+  </section>
 
-    <h3>Hardware</h3>
-    <div class="table-wrap">
-    <table>
-      <tr><th>Part</th><th>ESP32 pin</th><th>Notes</th></tr>
-      <tr><td>Mains zero&#8209;cross detector</td><td>GPIO33</td><td>Falling edge, from a dimmer module</td></tr>
-      <tr><td>Pump triac</td><td>GPIO23</td><td>Fired on whole mains cycles (pulse skipping)</td></tr>
-      <tr><td>Three&#8209;way solenoid valve</td><td>GPIO19</td><td>Energised while brewing; released to vent the group</td></tr>
-      <tr><td>Boiler relay</td><td>GPIO18</td><td>On at boot; the machine's thermostat regulates (see Status)</td></tr>
-      <tr><td>Brew switch</td><td>GPIO25</td><td>Read every tick</td></tr>
-      <tr><td>Pressure transducer</td><td>GPIO12 (ADC2)</td><td>Read in millivolts</td></tr>
-      <tr><td>Thermocouple (MAX6675)</td><td>GPIO15 / 5 / 4</td><td>SPI: data, chip select, clock</td></tr>
-      <tr><td>Status LED</td><td>GPIO2</td><td></td></tr>
-    </table>
+  <section id="hardware">
+    <div class="section-head"><img class="pix" src="/assets/icons/hardware.svg" alt=""><h2>Hardware</h2></div>
+    <div class="split">
+      <img class="diagram" src="/docs/diagrams/wiring.svg" alt="Wiring overview: the ESP32 reads the zero-cross signal, brew switch, pressure sensor and thermocouple, and drives the pump triac and the valve and boiler relays.">
+      <div>
+        <div class="table-wrap px pins">
+        <table>
+          <tr><th>Part</th><th>Pin</th></tr>
+          <tr><td>Mains zero&#8209;cross</td><td>GPIO33</td></tr>
+          <tr><td>Pump triac</td><td>GPIO23</td></tr>
+          <tr><td>Three&#8209;way valve</td><td>GPIO19</td></tr>
+          <tr><td>Boiler relay</td><td>GPIO18</td></tr>
+          <tr><td>Brew switch</td><td>GPIO25</td></tr>
+          <tr><td>Pressure sensor</td><td>GPIO12</td></tr>
+          <tr><td>MAX6675 thermocouple</td><td>GPIO15 / 5 / 4</td></tr>
+        </table>
+        </div>
+        <p class="more"><a href="/docs/hardware/">Wiring, calibration and safety notes</a></p>
+      </div>
     </div>
-    <p class="more"><a href="/docs/hardware/">Wiring, calibration and safety notes &rarr;</a></p>
   </section>
 
   <section id="pump">
-    <h2>Driving a vibratory pump</h2>
-    <p>The pump in a machine like this is not a motor. It is a spring&#8209;loaded piston pulled by a coil,
-      with a diode in series, so it makes one stroke per mains cycle. Dimmer&#8209;style control (cutting each
-      half&#8209;cycle short) makes every stroke weaker and keeps the pump running outside its design.</p>
-    <p>Instead the firmware uses <strong>pulse skipping</strong>, as Gaggiuino does: every stroke is a full
-      stroke, and the controller only chooses which mains cycles to let through. At 40&nbsp;% power it passes
-      two cycles in five, spread evenly by a running counter. Because the firmware knows exactly which cycles
-      it fired, it also knows the click rate.</p>
-    <p>Clicks become flow through Gaggiuino's pump model: the volume of one stroke falls as the pressure it
-      pumps against rises. From the target pressure (or flow), the current pressure and the click rate, the
-      controller works out the power for the next tick, capped by the phase's limit.</p>
-    <p class="more"><a href="/docs/pump-control/">The PSM driver, the pump model and the controllers &rarr;</a></p>
+    <div class="section-head"><img class="pix" src="/assets/icons/pump-control.svg" alt=""><h2>Driving a vibratory pump</h2></div>
+    <div class="split">
+      <div>
+        <p>The pump is a spring&#8209;loaded piston pulled by a coil: one stroke per mains cycle. Dimming each
+          cycle makes every stroke weaker by an amount that's hard to predict. Instead the firmware uses
+          <strong>pulse skipping</strong>: whole cycles go through or are skipped, so every stroke is a full
+          stroke, and the driver knows exactly how many it made.</p>
+        <p>Gaggiuino's pump model turns those clicks into flow (each stroke moves less water as pressure rises).
+          From the target, the pressure and the click rate, the controller sets the power for the next tick.</p>
+        <p class="more"><a href="/docs/pump-control/">The PSM driver, the pump model and the controllers</a></p>
+      </div>
+      <img class="diagram" src="/docs/diagrams/psm.svg" alt="Pulse skipping at 40 percent: an accumulator fires the triac on 4 of every 10 mains cycles.">
+    </div>
   </section>
 
   <section id="profiles">
-    <h2>Shot profiles</h2>
-    <p>A profile is a list of phases. Each phase holds either a <strong>pressure</strong> (bar) or a
-      <strong>flow</strong> (ml/s), moves from a start value to a target over a set time along a curve, may
-      cap the other quantity, and ends when any of its stop conditions is met. A whole&#8209;shot limit on
-      time or weight sits on top.</p>
-    <div class="table-wrap">
-    <table>
-      <tr><th>Field</th><th>Meaning</th></tr>
-      <tr><td>Kind</td><td>Pressure (0&ndash;12 bar) or flow (0&ndash;10 ml/s)</td></tr>
-      <tr><td>Start / target</td><td>Start can be left empty: continue from the reading when the phase begins</td></tr>
-      <tr><td>Transition</td><td>Instant, linear, ease in, ease out or ease in&#8209;out, over 0&ndash;600 s</td></tr>
-      <tr><td>Limit</td><td>Max flow in a pressure phase, max pressure in a flow phase</td></tr>
-      <tr><td>Ends when</td><td>Time, pressure above/below, flow above/below, weight in the cup, water pumped</td></tr>
-    </table>
+    <div class="section-head"><img class="pix" src="/assets/icons/profiles.svg" alt=""><h2>Shot profiles</h2></div>
+    <div class="split">
+      <img class="diagram" src="/docs/diagrams/profile.svg" alt="Target pressure of the Preinfusion plus decline preset.">
+      <div>
+        <p>A profile is a list of phases. Each holds a pressure (bar) or a flow (ml/s), moves from a start value
+          to a target along a curve, can limit the other quantity, and ends on time, pressure, flow, weight or
+          water pumped.</p>
+        <p>The app sends profiles in chunks over Bluetooth. The machine checks them, runs them from the next
+          shot and keeps them in flash. Three presets ship with it: <em>Classic 9 bar</em>, <em>Preinfusion +
+          decline</em> and <em>Flow 2 ml/s</em>.</p>
+        <p class="more"><a href="/docs/profiles/">The profile format</a> · <a href="/docs/ble-protocol/">the Bluetooth protocol</a></p>
+      </div>
     </div>
-    <p>Three presets ship with the firmware: <em>Classic 9 bar</em>; <em>Preinfusion + decline</em> (fill
-      gently, soak at 2 bar, ramp to 9, decline to 6 bar); and <em>Flow 2 ml/s</em>. The app sends a profile to
-      the machine, which validates it, uses it from the next shot and stores it in flash, so it survives a
-      reboot.</p>
-<pre><code>{
-  "name": "Preinfusion + decline",
-  "phases": [
-    { "name": "Fill", "kind": "flow",
-      "target": { "start": 4.0, "end": 4.0, "curve": "instant" },
-      "restriction": 2.0, "stop": { "time_s": 15.0, "pressure_above": 1.5 } },
-    { "name": "Soak", "kind": "pressure",
-      "target": { "end": 2.0, "curve": "linear", "time_s": 1.0 }, "stop": { "time_s": 5.0 } },
-    { "name": "Ramp", "kind": "pressure",
-      "target": { "end": 9.0, "curve": "ease_out", "time_s": 4.0 }, "stop": { "time_s": 4.0 } },
-    { "name": "Decline", "kind": "pressure",
-      "target": { "start": 9.0, "end": 6.0, "curve": "linear", "time_s": 20.0 },
-      "restriction": 3.0, "stop": { "time_s": 25.0, "weight": 36.0 } }
-  ],
-  "stop": { "time_s": 60.0, "weight": 40.0 }
-}</code></pre>
-    <p class="more"><a href="/docs/profiles/">The full profile format &rarr;</a></p>
-  </section>
-
-  <section id="protocol">
-    <h2>Bluetooth protocol</h2>
-    <p>The machine advertises as <code>Annita</code>. Everything is JSON over a handful of GATT
-      characteristics:</p>
-    <div class="table-wrap">
-    <table>
-      <tr><th>Characteristic</th><th>Use</th></tr>
-      <tr><td><code>snapshot_state</code></td><td>Notified every 250&nbsp;ms while brewing, every second when idle: readings plus shot state and time</td></tr>
-      <tr><td><code>shot_profile</code></td><td>Upload a profile; the machine replies with whether it took it and which profile the next shot will run</td></tr>
-      <tr><td><code>shot_control</code></td><td><code>{"command":"start"}</code> or <code>{"command":"stop"}</code>; the reply says what happened, or why not</td></tr>
-      <tr><td><code>machine_configuration</code></td><td>Machine settings; currently switches the status LED</td></tr>
-    </table>
-    </div>
-    <p>Profiles can be larger than one Bluetooth write (512 bytes), so the app sends them in chunks of up to
-      500 bytes behind a one&#8209;byte header that marks the first and last chunk.</p>
-
-    <h3>The app and the brew switch</h3>
-    <div class="table-wrap">
-    <table>
-      <tr><th>Situation</th><th>Result</th></tr>
-      <tr><td>Idle, the app presses Start</td><td>The shot runs; the switch can stay off</td></tr>
-      <tr><td>Shot started from the app, someone moves the switch</td><td>It stops: a hand on the machine always wins</td></tr>
-      <tr><td>Shot started with the switch, the app presses Stop</td><td>It stops, and won't restart until the switch is turned off</td></tr>
-      <tr><td>Start while brewing, or with the switch still on</td><td>Refused, with the reason</td></tr>
-    </table>
-    </div>
-    <p>However a shot ends (switch, app, profile finished or a sensor fault), the pump stops and the
-      three&#8209;way valve is released, so the pressure above the puck vents to the drip tray.</p>
-    <p class="more"><a href="/docs/ble-protocol/">UUIDs, payloads and chunked uploads &rarr;</a></p>
-  </section>
-
-  <section id="app">
-    <h2>The tablet app</h2>
-    <p>The app has its own repository:
-      <a href="https://github.com/gustojvalle/controls_app" rel="noopener">controls_app</a>.
-      It is a Flutter app with three pages: <strong>machine configuration</strong>; <strong>espresso</strong>,
-      with live tiles, a shot chart that restarts with each shot, and Start/Stop; and
-      <strong>profiles</strong>, with the presets, your own profiles and a phase editor that checks every
-      value against the same rules as the firmware.</p>
-    <p>All machine traffic goes through one link layer with two implementations: Bluetooth for the machine,
-      and HTTP for the desktop simulator. With <strong>dev mode</strong> on, the app runs against the
-      simulator exactly as it would against the machine: same characteristics, same JSON, same chunked
-      uploads.</p>
   </section>
 
   <section id="simulator">
-    <h2>The simulator</h2>
-    <p>The simulator models what the firmware needs to be tested against:</p>
-    <ul>
-      <li>a pump that strokes per mains cycle and follows the pump model;</li>
-      <li>a basket that fills before pressure builds, and a puck whose resistance depends on the grind and
-        falls as it erodes;</li>
-      <li>an over&#8209;pressure valve at 11 bar;</li>
-      <li>a boiler with the machine's own thermostat, cooled by incoming water;</li>
-      <li>sensor noise, and faults you can switch on: a disconnected thermocouple or pressure sensor, or no
-        zero&#8209;cross signal.</li>
-    </ul>
-    <p>On the desktop it serves a control page and the app's dev&#8209;mode endpoints. On this website the
-      same simulator is compiled to WebAssembly and runs in your browser: pull a shot with the brew switch,
-      change the grind or the profile, or press Start as the app would.</p>
-    <div class="actions"><a class="btn primary" href="/simulator">Open the simulator &rarr;</a>
-      <a class="btn secondary" href="/docs/simulator/">How it works</a></div>
+    <div class="section-head"><img class="pix" src="/assets/icons/simulator.svg" alt=""><h2>Play the simulator</h2></div>
+    <div class="split">
+      <div>
+        <p>The real control code, compiled to WebAssembly, drives a modelled machine right here in your
+          browser. Flip the brew switch, change the grind or the profile, unplug a sensor mid&#8209;shot, or start
+          a shot the way the app does.</p>
+        <div class="actions"><a class="btn" href="/simulator">▶ Start the simulator</a>
+          <a class="btn alt" href="/docs/simulator/">How it works</a></div>
+      </div>
+      <img class="diagram" src="/docs/diagrams/shot-states.svg" alt="Shot states: idle, brewing, finished and aborted, and what moves between them.">
+    </div>
   </section>
 
   <section id="parts">
-    <h2>Parts</h2>
-    <p>An ESP32 board, a zero&#8209;cross and triac dimmer module for the pump, two relays (valve and
-      boiler), a MAX6675 with a K&#8209;type thermocouple, a pressure transducer, and a 5&nbsp;V supply.
-      The pump, valve, brew switch, thermostat and over&#8209;pressure valve are the machine's own.</p>
-    <p class="more"><a href="/docs/bill-of-materials/">Bill of materials &rarr;</a></p>
+    <div class="section-head"><img class="pix" src="/assets/icons/bill-of-materials.svg" alt=""><h2>Inventory</h2></div>
+    <p class="muted">What you add to the machine. The pump, valve, brew switch, thermostat and over&#8209;pressure
+      valve are the machine's own.</p>
+    <div class="inventory">
+      <div class="slot px"><span class="qty">×1</span><div><b>ESP32 board</b><span>WROOM&#8209;32, classic ESP32</span></div></div>
+      <div class="slot px"><span class="qty">×1</span><div><b>Dimmer module</b><span>zero&#8209;cross + triac, for the pump</span></div></div>
+      <div class="slot px"><span class="qty">×2</span><div><b>Relay / SSR</b><span>three&#8209;way valve and boiler</span></div></div>
+      <div class="slot px"><span class="qty">×1</span><div><b>MAX6675</b><span>with a K&#8209;type thermocouple</span></div></div>
+      <div class="slot px"><span class="qty">×1</span><div><b>Pressure sensor</b><span>0&ndash;12 bar, analog, plus a divider</span></div></div>
+      <div class="slot px"><span class="qty">×1</span><div><b>5 V supply</b><span>enclosed, mains input</span></div></div>
+    </div>
+    <p class="more"><a href="/docs/bill-of-materials/">Full bill of materials</a></p>
   </section>
 
   <section id="status">
-    <h2>Status</h2>
-    <p>This is a work in progress. The control logic is tested; the hardware side still needs bench time.</p>
-    <div class="status">
-      <div class="card">
-        <span class="tag ok">Done and tested in software</span>
+    <div class="section-head"><img class="pix" src="/assets/icons/development.svg" alt=""><h2>Quest log</h2></div>
+    <div class="quests">
+      <div class="px done"><span class="tag ok">Done in software</span>
         <ul>
-          <li>Controller, profiles, pump model and protocol, with tests on a computer</li>
+          <li>Controller, profiles, pump model and protocol, with tests</li>
           <li>Start/stop rules between the app and the brew switch</li>
           <li>Profile upload and storage in flash</li>
-          <li>App against the simulator, including live round trips</li>
+          <li>App against the simulator, with live round trips</li>
           <li>Firmware builds for the ESP32</li>
         </ul>
       </div>
-      <div class="card">
-        <span class="tag todo">Still to do on the machine</span>
+      <div class="px todo"><span class="tag todo">On the machine</span>
         <ul>
-          <li>First run on the hardware: pump click rate and flow at fixed power</li>
-          <li>Calibrate the pressure sensor against a gauge (current mapping is a placeholder)</li>
-          <li>Flow sensors: not wired yet, so weight&#8209;based stops don't fire on the machine</li>
-          <li>Boiler temperature control: for now the machine's thermostat regulates</li>
+          <li>First run: pump click rate and flow at fixed power</li>
+          <li>Calibrate the pressure sensor against a gauge</li>
+          <li>Wire the flow sensors (weight stops need them)</li>
+          <li>Boiler temperature control (the thermostat regulates for now)</li>
           <li>Check the valve driver's polarity</li>
         </ul>
       </div>
@@ -362,45 +276,64 @@
   </section>
 
   <section id="docs">
-    <h2>Documentation</h2>
-    <div class="docgrid">
-      <a href="/docs/architecture/">Architecture<span>Crates, the control loop, shot states</span></a>
-      <a href="/docs/hardware/">Hardware<span>Wiring, pins, calibration</span></a>
-      <a href="/docs/bill-of-materials/">Bill of materials<span>What to buy</span></a>
-      <a href="/docs/pump-control/">Pump control<span>Pulse skipping and the pump model</span></a>
-      <a href="/docs/profiles/">Profiles<span>Format, presets, validation</span></a>
-      <a href="/docs/ble-protocol/">Bluetooth protocol<span>Characteristics and payloads</span></a>
-      <a href="/docs/simulator/">Simulator<span>The model and its API</span></a>
-      <a href="/docs/development/">Development<span>Build, flash, test</span></a>
-      <a href="/docs/disclaimer/">Disclaimer<span>Read before you build</span></a>
+    <div class="section-head"><img class="pix" src="/assets/icons/overview.svg" alt=""><h2>Select a level</h2></div>
+    <div class="levels">
+      <a class="level px" href="/docs/disclaimer/"><img class="pix" src="/assets/icons/disclaimer.svg" alt=""><div><b>Disclaimer</b><span>Read before you build</span></div><span class="n">00</span></a>
+      <a class="level px" href="/docs/architecture/"><img class="pix" src="/assets/icons/architecture.svg" alt=""><div><b>Architecture</b><span>Crates, loop, states</span></div><span class="n">01</span></a>
+      <a class="level px" href="/docs/hardware/"><img class="pix" src="/assets/icons/hardware.svg" alt=""><div><b>Hardware</b><span>Wiring, pins, calibration</span></div><span class="n">02</span></a>
+      <a class="level px" href="/docs/bill-of-materials/"><img class="pix" src="/assets/icons/bill-of-materials.svg" alt=""><div><b>Parts</b><span>Bill of materials</span></div><span class="n">03</span></a>
+      <a class="level px" href="/docs/pump-control/"><img class="pix" src="/assets/icons/pump-control.svg" alt=""><div><b>Pump control</b><span>PSM and the pump model</span></div><span class="n">04</span></a>
+      <a class="level px" href="/docs/profiles/"><img class="pix" src="/assets/icons/profiles.svg" alt=""><div><b>Profiles</b><span>Format and presets</span></div><span class="n">05</span></a>
+      <a class="level px" href="/docs/ble-protocol/"><img class="pix" src="/assets/icons/ble-protocol.svg" alt=""><div><b>Bluetooth</b><span>Characteristics, payloads</span></div><span class="n">06</span></a>
+      <a class="level px" href="/docs/simulator/"><img class="pix" src="/assets/icons/simulator.svg" alt=""><div><b>Simulator</b><span>The model and its API</span></div><span class="n">07</span></a>
+      <a class="level px" href="/docs/development/"><img class="pix" src="/assets/icons/development.svg" alt=""><div><b>Development</b><span>Build, flash, test</span></div><span class="n">08</span></a>
     </div>
   </section>
 
   <section id="run">
-    <h2>Run it yourself</h2>
-    <p>The firmware, the shared crate and the simulator are Rust; the app is Flutter.</p>
-<pre><code># Control-logic tests (on a computer)
+    <div class="section-head"><img class="pix" src="/assets/icons/development.svg" alt=""><h2>Run it yourself</h2></div>
+<pre><code># Control-logic tests, on your computer
 cd core && cargo test
 
-# Desktop simulator with its control page and the app's dev-mode endpoints
+# Desktop simulator, plus the app's dev-mode endpoints
 cd simulator && cargo run          # http://localhost:8080
 
 # Firmware for the ESP32 (needs the esp Rust toolchain)
 cargo build --release
 
-# The app against the simulator
+# The tablet app (controls_app repo) against the simulator
 flutter run -d macos --dart-define=ANNITA_SIMULATOR=http://localhost:8080</code></pre>
   </section>
 </main>
 
-<footer>
-  <div class="inner">
+<footer class="footer"><div class="inner">
+  <img class="pix" src="/assets/icons/logo.svg" alt="">
+  <div>
     <p>Pump control and the pump model follow <a href="https://gaggiuino.github.io/" rel="noopener">Gaggiuino</a>,
-      the open&#8209;source project that pioneered this approach on Gaggia machines.</p>
+      the open&#8209;source project that pioneered this approach.</p>
     <p>An independent hobby project, not affiliated with or endorsed by Lelit. Everything you do with it is at
       your own risk, and the authors accept no liability for any damage: see the
       <a href="/docs/disclaimer/">disclaimer</a>. Released under the MIT License.</p>
   </div>
-</footer>
+</div></footer>
+
+<script type="module" src="/assets/pixel-font.js"></script>
+<script type="module">
+import { mountVoxelMachine } from '/assets/voxel-machine.js';
+
+const canvas = document.getElementById('machine');
+const stateEl = document.getElementById('hud-state');
+const barEl = document.getElementById('hud-bar');
+const timeEl = document.getElementById('hud-time');
+const machine = mountVoxelMachine(canvas, {
+  onState(s) {
+    stateEl.classList.toggle('on', s.brewing);
+    stateEl.innerHTML = 'State<b>' + (s.brewing ? 'Brewing' : 'Idle') + '</b>';
+    barEl.textContent = s.pressure.toFixed(1) + ' bar';
+    timeEl.textContent = Math.floor(Math.min(s.t, 9)) + ' s';
+  },
+});
+document.getElementById('pull').addEventListener('click', () => machine.pull());
+</script>
 </body>
 </html>

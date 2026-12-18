@@ -6,9 +6,9 @@
 <title>Annita simulator (in your browser)</title>
 <style>
   :root {
-    --bg: #17120f; --panel: #221b16; --panel-2: #2b231d; --line: #3a2f27;
-    --text: #f1e7dd; --muted: #a8988a; --accent: #d9a066; --green: #6cc28b;
-    --red: #e0675a; --blue: #6aa7d8; --amber: #e5b54d;
+    --bg: #10131f; --panel: #1b2136; --panel-2: #252c48; --line: #2a3150;
+    --text: #eef1ff; --muted: #a3acd3; --accent: #5ce1c3; --green: #8ce99a;
+    --red: #ef476f; --blue: #6aa9ff; --amber: #ffd166;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
@@ -20,7 +20,7 @@
   .chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
     background: var(--panel-2); color: var(--muted); }
   .chip.brewing { background: #2f4a37; color: var(--green); }
-  .chip.aborted { background: #4d2622; color: var(--red); }
+  .chip.aborted { background: #3a1426; color: var(--red); }
   .chip.finished { background: #2b3a4d; color: var(--blue); }
   .phase-now { color: var(--muted); font-size: 13px; }
   select, textarea { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
@@ -45,7 +45,7 @@
   .tile .hint { color: var(--muted); font-size: 11px; }
   .brew { width: 100%; padding: 14px; border-radius: 10px; border: 2px solid var(--accent);
     background: transparent; color: var(--accent); font-size: 16px; font-weight: 700; cursor: pointer; }
-  .brew.on { background: var(--accent); color: #1b130d; }
+  .brew.on { background: var(--accent); color: #0a0c16; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
   .row .desc { color: var(--muted); font-size: 12px; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
@@ -63,11 +63,11 @@
   canvas { width: 100%; height: 260px; display: block; }
   .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; }
   .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
-  pre { margin: 0; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: #d8cbbd;
+  pre { margin: 0; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: #dfe6ff;
     white-space: pre-wrap; word-break: break-all; }
-  .logs { height: 190px; overflow-y: auto; background: #120e0b; border-radius: 8px; padding: 8px 10px; }
+  .logs { height: 190px; overflow-y: auto; background: #0b0e1a; border-radius: 8px; padding: 8px 10px; }
   .logs .ERROR { color: var(--red); } .logs .WARN { color: var(--amber); }
-  .json { max-height: 220px; overflow-y: auto; background: #120e0b; border-radius: 8px; padding: 8px 10px; }
+  .json { max-height: 220px; overflow-y: auto; background: #0b0e1a; border-radius: 8px; padding: 8px 10px; }
   #pump.clicking { animation: buzz .05s linear infinite; }
   @keyframes buzz { 0% { transform: translate(0,0); } 50% { transform: translate(1.2px,-0.6px); } 100% { transform: translate(0,0); } }
   .drip { animation: drip .5s linear infinite; }
@@ -75,31 +75,56 @@
   .note { color: var(--muted); font-size: 11px; margin-top: 8px; }
   @media (max-width: 1150px) { main { grid-template-columns: 1fr; } }
 </style>
+<link rel="icon" href="/assets/icons/logo.svg">
+<link rel="stylesheet" href="/assets/pixel.css">
 <style>
-  .webbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 22px;
-    background: #2b231d; border-bottom: 1px solid #3a2f27; font-size: 13px; color: #d8cabd; }
-  .webbar a { color: #d9a066; }
-  .webbar .app { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-  .webbar button { background: #3a2f27; color: #f1e7dd; border: 1px solid #4a3d33; border-radius: 6px;
-    padding: 5px 12px; font: inherit; cursor: pointer; }
-  .webbar button:hover { border-color: #d9a066; }
-  .webbar code { color: #a8988a; }
-  #loading { padding: 40px; text-align: center; color: #a8988a; }
+  /* 16-bit skin over the desktop simulator's own styles */
+  :root { --bg: #10131f; --panel: #1b2136; --panel-2: #252c48; --line: #3a4470; --text: #eef1ff;
+    --muted: #a3acd3; --accent: #5ce1c3; --green: #8ce99a; --red: #ef476f; --blue: #6aa9ff; --amber: #ffd166; }
+  .panel { border-radius: 0; border: var(--u) solid var(--ink);
+    box-shadow: inset var(--u) var(--u) 0 var(--hi), inset calc(-1 * var(--u)) calc(-1 * var(--u)) 0 var(--ink); }
+  .panel h2 { font: 700 12px var(--mono); color: var(--accent-3); letter-spacing: .1em; }
+  .tile, select, textarea, .phases li, .logs, .json, button.small, .chip, .switch span, .switch span::before { border-radius: 0 !important; }
+  .tile { border: 2px solid var(--ink); }
+  .tile .value, .timer { font-family: var(--mono); }
+  .chip { font-family: var(--mono); text-transform: uppercase; border: 2px solid var(--ink); }
+  .brew { border-radius: 0; border: var(--u) solid var(--ink); font: 700 15px var(--mono); text-transform: uppercase; letter-spacing: .08em;
+    background: var(--panel-2); color: var(--accent);
+    box-shadow: inset var(--u) var(--u) 0 var(--hi), inset calc(-1 * var(--u)) calc(-1 * var(--u)) 0 var(--ink); }
+  .brew.on { background: var(--accent); color: var(--ink);
+    box-shadow: inset var(--u) var(--u) 0 var(--accent-3), inset calc(-1 * var(--u)) calc(-1 * var(--u)) 0 var(--accent-2); }
+  button.small { font-family: var(--mono); text-transform: uppercase; font-size: 12px; border: 2px solid var(--ink); background: var(--panel-2); }
+  .logs, .json { background: #0b0e1a; border: 2px solid var(--ink); }
+  header { border-bottom: var(--u) solid var(--ink); background: #151a2b; }
+  header h1 { font-size: 17px; }
+  .webbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 8px 22px;
+    background: var(--ink); border-bottom: var(--u) solid var(--accent-2); font-size: 13px; color: var(--muted); }
+  .webbar .brand { display: flex; align-items: center; gap: 8px; font: 700 14px var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--text); text-decoration: none; }
+  .webbar .brand img { width: 28px; height: 28px; image-rendering: pixelated; }
+  .webbar .app { display: flex; align-items: center; gap: 8px; margin-left: auto; font: 700 12px var(--mono); text-transform: uppercase; }
+  .webbar .btn { padding: 7px 10px; font-size: 12px; }
+  .webbar code { color: var(--accent-3); }
+  .vox-panel canvas { display: block; width: 100%; height: auto !important; aspect-ratio: 1; image-rendering: pixelated;
+    image-rendering: crisp-edges; cursor: grab; touch-action: none; outline: none; background: #0b0e1a; }
+  .vox-panel canvas:active { cursor: grabbing; }
+  .vox-panel .hint { margin: 6px 0 0; font: 11px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  #loading { padding: 40px; text-align: center; color: var(--muted); font: 700 14px var(--mono); text-transform: uppercase; letter-spacing: .1em; }
 </style>
 </head>
 <body>
 <div class="webbar">
-  <span><a href="/">&larr; Project page</a> &middot; <a href="/docs/simulator/">How the simulator works</a></span>
-  <span>Running entirely in your browser: the firmware's control code, compiled to WebAssembly,
-    drives a simulated machine. Nothing is sent anywhere.</span>
-  <span class="app">As the app: <button id="appStart">Start shot</button><button id="appStop">Stop</button>
+  <a class="brand" href="/"><img src="/assets/icons/logo.svg" alt="">Annita Control</a>
+  <span><a href="/docs/simulator/">How the simulator works</a> &middot; runs entirely in your browser: the
+    firmware's control code, compiled to WebAssembly. Nothing is sent anywhere.</span>
+  <span class="app">As the app: <button class="btn" id="appStart">Start shot</button><button class="btn alt" id="appStop">Stop</button>
     <code id="appReply"></code></span>
 </div>
-<div id="loading">Loading the simulator…</div>
+<div id="loading">Loading the simulator<span class="blink">_</span></div>
 
-<header>
+<header data-pixel-headings>
   <div>
-    <h1>Annita simulator</h1>
+    <h1 data-px="title">Annita simulator</h1>
     <div class="sub">Firmware control logic (annita-core) driving a simulated machine</div>
   </div>
   <span id="state" class="chip">Idle</span>
@@ -110,49 +135,54 @@
 <main>
   <!-- Machine -->
   <section class="stack">
+    <div class="panel vox-panel">
+      <h2>Machine in 3D</h2>
+      <canvas id="vox" tabindex="0" aria-label="A 3D pixel model of the simulated machine. Drag or use the arrow keys to turn it."></canvas>
+      <p class="hint">Drag to turn · follows the simulation</p>
+    </div>
     <div class="panel">
       <h2>Machine</h2>
       <svg viewBox="0 0 340 330" width="100%">
         <defs>
           <linearGradient id="water" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stop-color="#6aa7d8" stop-opacity=".9"/>
+            <stop offset="0" stop-color="#6aa9ff" stop-opacity=".9"/>
             <stop offset="1" stop-color="#3f6f99" stop-opacity=".9"/>
           </linearGradient>
         </defs>
         <!-- reservoir -> pump -> valve -> group -->
-        <path d="M40 250 V200 H95" stroke="#4b3d32" stroke-width="6" fill="none"/>
-        <path d="M155 200 H200 V120" stroke="#4b3d32" stroke-width="6" fill="none" id="pipe1"/>
-        <path d="M200 120 V70 H250 V105" stroke="#4b3d32" stroke-width="6" fill="none" id="pipe2"/>
+        <path d="M40 250 V200 H95" stroke="#3a4470" stroke-width="6" fill="none"/>
+        <path d="M155 200 H200 V120" stroke="#3a4470" stroke-width="6" fill="none" id="pipe1"/>
+        <path d="M200 120 V70 H250 V105" stroke="#3a4470" stroke-width="6" fill="none" id="pipe2"/>
         <!-- reservoir -->
-        <rect x="15" y="250" width="50" height="60" rx="6" fill="#2b231d" stroke="#4b3d32"/>
+        <rect x="15" y="250" width="50" height="60" rx="6" fill="#252c48" stroke="#3a4470"/>
         <rect x="18" y="265" width="44" height="42" rx="4" fill="url(#water)" opacity=".7"/>
-        <text x="40" y="324" fill="#a8988a" font-size="11" text-anchor="middle">tank</text>
+        <text x="40" y="324" fill="#a3acd3" font-size="11" text-anchor="middle">tank</text>
         <!-- pump -->
         <g id="pump">
-          <rect x="95" y="180" width="60" height="40" rx="8" fill="#3a2f27" stroke="#5c4a3c"/>
-          <text x="125" y="204" fill="#f1e7dd" font-size="12" text-anchor="middle" id="pumpLabel">0%</text>
+          <rect x="95" y="180" width="60" height="40" rx="8" fill="#2a3150" stroke="#4d5a92"/>
+          <text x="125" y="204" fill="#eef1ff" font-size="12" text-anchor="middle" id="pumpLabel">0%</text>
         </g>
-        <text x="125" y="236" fill="#a8988a" font-size="11" text-anchor="middle">pump (PSM)</text>
+        <text x="125" y="236" fill="#a3acd3" font-size="11" text-anchor="middle">pump (PSM)</text>
         <!-- boiler -->
         <g>
-          <rect x="250" y="190" width="70" height="95" rx="10" fill="#2b231d" stroke="#5c4a3c"/>
-          <rect x="255" y="200" width="60" height="80" rx="6" id="boilerWater" fill="#6aa7d8" opacity=".75"/>
-          <path d="M262 268 q6 -10 12 0 q6 10 12 0 q6 -10 12 0 q6 10 12 0" stroke="#5c4a3c" stroke-width="3" fill="none" id="heater"/>
-          <text x="285" y="236" fill="#f1e7dd" font-size="14" font-weight="600" text-anchor="middle" id="boilerTemp">94°</text>
-          <text x="285" y="300" fill="#a8988a" font-size="11" text-anchor="middle" id="heaterLabel">heater off</text>
+          <rect x="250" y="190" width="70" height="95" rx="10" fill="#252c48" stroke="#4d5a92"/>
+          <rect x="255" y="200" width="60" height="80" rx="6" id="boilerWater" fill="#6aa9ff" opacity=".75"/>
+          <path d="M262 268 q6 -10 12 0 q6 10 12 0 q6 -10 12 0 q6 10 12 0" stroke="#4d5a92" stroke-width="3" fill="none" id="heater"/>
+          <text x="285" y="236" fill="#eef1ff" font-size="14" font-weight="600" text-anchor="middle" id="boilerTemp">94°</text>
+          <text x="285" y="300" fill="#a3acd3" font-size="11" text-anchor="middle" id="heaterLabel">heater off</text>
         </g>
-        <path d="M285 190 V160 H250" stroke="#4b3d32" stroke-width="4" fill="none" stroke-dasharray="4 4"/>
+        <path d="M285 190 V160 H250" stroke="#3a4470" stroke-width="4" fill="none" stroke-dasharray="4 4"/>
         <!-- 3-way valve -->
         <g>
-          <circle cx="200" cy="120" r="13" fill="#2b231d" stroke="#5c4a3c" stroke-width="2"/>
-          <path d="M193 113 L207 127 M207 113 L193 127" stroke="#e0675a" stroke-width="3" id="valveX"/>
-          <text x="172" y="124" fill="#a8988a" font-size="11" text-anchor="end" id="valveLabel">valve closed</text>
+          <circle cx="200" cy="120" r="13" fill="#252c48" stroke="#4d5a92" stroke-width="2"/>
+          <path d="M193 113 L207 127 M207 113 L193 127" stroke="#ef476f" stroke-width="3" id="valveX"/>
+          <text x="172" y="124" fill="#a3acd3" font-size="11" text-anchor="end" id="valveLabel">valve closed</text>
         </g>
         <!-- group head + portafilter -->
-        <rect x="222" y="40" width="56" height="30" rx="5" fill="#3a2f27" stroke="#5c4a3c"/>
-        <rect x="226" y="105" width="48" height="16" rx="4" fill="#3a2f27" stroke="#5c4a3c"/>
-        <rect x="274" y="109" width="40" height="8" rx="3" fill="#2b231d"/>
-        <text x="250" y="33" fill="#a8988a" font-size="11" text-anchor="middle">group</text>
+        <rect x="222" y="40" width="56" height="30" rx="5" fill="#2a3150" stroke="#4d5a92"/>
+        <rect x="226" y="105" width="48" height="16" rx="4" fill="#2a3150" stroke="#4d5a92"/>
+        <rect x="274" y="109" width="40" height="8" rx="3" fill="#252c48"/>
+        <text x="250" y="33" fill="#a3acd3" font-size="11" text-anchor="middle">group</text>
         <rect x="232" y="98" width="36" height="7" fill="#6a4a32" id="puck"/>
         <!-- drips -->
         <g id="drips" opacity="0">
@@ -163,8 +193,8 @@
         <path d="M228 160 h44 l-5 40 h-34 z" fill="#efe6dc" opacity=".92"/>
         <clipPath id="cupClip"><path d="M228 160 h44 l-5 40 h-34 z"/></clipPath>
         <rect x="226" y="200" width="48" height="0" fill="#6b3f1f" clip-path="url(#cupClip)" id="cupFill"/>
-        <rect x="222" y="203" width="56" height="5" rx="2" fill="#5c4a3c"/>
-        <text x="250" y="222" fill="#f1e7dd" font-size="12" text-anchor="middle" id="cupLabel">0.0 g</text>
+        <rect x="222" y="203" width="56" height="5" rx="2" fill="#4d5a92"/>
+        <text x="250" y="222" fill="#eef1ff" font-size="12" text-anchor="middle" id="cupLabel">0.0 g</text>
       </svg>
       <button class="brew" id="brewBtn">Brew switch: OFF</button>
       <div class="note">Like the Anita's brew switch: it stays on until you switch it off.</div>
@@ -196,15 +226,15 @@
   <section class="stack">
     <div class="panel" style="display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:center">
       <svg viewBox="0 0 220 170" width="220">
-        <path id="gaugeBg" fill="none" stroke="#3a2f27" stroke-width="14" stroke-linecap="round"/>
-        <path id="gaugeOpv" fill="none" stroke="#e0675a" stroke-opacity=".45" stroke-width="14"/>
-        <path id="gaugeVal" fill="none" stroke="#d9a066" stroke-width="14" stroke-linecap="round"/>
+        <path id="gaugeBg" fill="none" stroke="#2a3150" stroke-width="14" stroke-linecap="round"/>
+        <path id="gaugeOpv" fill="none" stroke="#ef476f" stroke-opacity=".45" stroke-width="14"/>
+        <path id="gaugeVal" fill="none" stroke="#5ce1c3" stroke-width="14" stroke-linecap="round"/>
         <g id="ticks"></g>
-        <line id="targetMark" stroke="#6cc28b" stroke-width="3" stroke-linecap="round"/>
-        <line id="needle" x1="110" y1="110" x2="110" y2="40" stroke="#f1e7dd" stroke-width="3" stroke-linecap="round"/>
-        <circle cx="110" cy="110" r="6" fill="#f1e7dd"/>
-        <text x="110" y="150" text-anchor="middle" fill="#f1e7dd" font-size="24" font-weight="600" id="gaugeText">0.0</text>
-        <text x="110" y="166" text-anchor="middle" fill="#a8988a" font-size="11">bar (true) · green = target</text>
+        <line id="targetMark" stroke="#8ce99a" stroke-width="3" stroke-linecap="round"/>
+        <line id="needle" x1="110" y1="110" x2="110" y2="40" stroke="#eef1ff" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="110" cy="110" r="6" fill="#eef1ff"/>
+        <text x="110" y="150" text-anchor="middle" fill="#eef1ff" font-size="24" font-weight="600" id="gaugeText">0.0</text>
+        <text x="110" y="166" text-anchor="middle" fill="#a3acd3" font-size="11">bar (true) · green = target</text>
       </svg>
       <div class="tiles">
         <div class="tile"><div class="label">Pressure sensor</div><div class="value" id="pSensor">–</div><div class="hint" id="pTarget">target</div></div>
@@ -217,12 +247,12 @@
     <div class="panel">
       <h2>Shot</h2>
       <div class="legend">
-        <span><i style="background:#d9a066"></i>pressure (bar)</span>
-        <span><i style="background:#6aa7d8"></i>pump flow (ml/s)</span>
-        <span><i style="background:#6cc28b"></i>puck flow (ml/s)</span>
+        <span><i style="background:#5ce1c3"></i>pressure (bar)</span>
+        <span><i style="background:#6aa9ff"></i>pump flow (ml/s)</span>
+        <span><i style="background:#8ce99a"></i>puck flow (ml/s)</span>
         <span><i style="background:#c9a3e6"></i>cup weight (g, right axis)</span>
-        <span><i style="background:#e0675a"></i>boiler °C (scaled ÷10)</span>
-        <span><i style="background:repeating-linear-gradient(90deg,#d9a066 0 4px,transparent 4px 7px)"></i>target (pressure or flow)</span>
+        <span><i style="background:#ef476f"></i>boiler °C (scaled ÷10)</span>
+        <span><i style="background:repeating-linear-gradient(90deg,#5ce1c3 0 4px,transparent 4px 7px)"></i>target (pressure or flow)</span>
       </div>
       <canvas id="chart"></canvas>
     </div>
@@ -271,6 +301,7 @@
 <script>window.annitaBackendLoading = true;</script>
 <script type="module">
 import init, { Sim } from '/simulator/pkg/annita_sim_wasm.js';
+import { mountVoxelMachine } from '/assets/voxel-machine.js';
 
 try {
   await init();
@@ -287,8 +318,20 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
+// The 3D machine follows the simulated one.
+const vox = mountVoxelMachine(document.getElementById('vox'));
 window.annitaBackend = {
-  async state() { return JSON.parse(sim.state()); },
+  async state() {
+    const s = JSON.parse(sim.state());
+    const p = s.physics;
+    vox.set({
+      pressure: p.pressure,
+      pumpOn: p.pump_power > 0,
+      cup: Math.min(p.cup_weight / 40, 1),
+      flowing: p.puck_flow > 0.05,
+    });
+    return s;
+  },
   async control(body) {
     try { sim.control(JSON.stringify(body)); return null; }
     catch (e) { return e.message || String(e); }
@@ -385,7 +428,7 @@ $('gaugeBg').setAttribute('d', arc(0, 12));
 $('gaugeOpv').setAttribute('d', arc(11, 12));
 $('ticks').innerHTML = [0, 3, 6, 9, 12].map((b) => {
   const [x, y] = pt(angle(b), G.r - 22);
-  return `<text x="${x}" y="${y + 4}" fill="#a8988a" font-size="11" text-anchor="middle">${b}</text>`;
+  return `<text x="${x}" y="${y + 4}" fill="#a3acd3" font-size="11" text-anchor="middle">${b}</text>`;
 }).join('');
 
 function setToggle(el, on) { if (document.activeElement !== el) el.checked = on; }
@@ -422,12 +465,12 @@ function render(s) {
   const heat = Math.min(Math.max((p.boiler_temp - 20) / 80, 0), 1);
   $('boilerWater').setAttribute('fill', `rgb(${Math.round(106 + 130 * heat)}, ${Math.round(167 - 60 * heat)}, ${Math.round(216 - 140 * heat)})`);
   $('boilerTemp').textContent = p.boiler_temp.toFixed(0) + '°';
-  $('heater').setAttribute('stroke', p.heater_on ? '#ff7a3d' : '#5c4a3c');
+  $('heater').setAttribute('stroke', p.heater_on ? '#ef476f' : '#4d5a92');
   $('heaterLabel').textContent = p.heater_on ? 'heater on' : 'heater off';
   $('valveX').setAttribute('d', p.valve_open ? 'M200 108 L200 132' : 'M193 113 L207 127 M207 113 L193 127');
-  $('valveX').setAttribute('stroke', p.valve_open ? '#6cc28b' : '#e0675a');
+  $('valveX').setAttribute('stroke', p.valve_open ? '#8ce99a' : '#ef476f');
   $('valveLabel').textContent = p.valve_open ? 'valve open' : 'valve closed';
-  ['pipe1', 'pipe2'].forEach((id) => $(id).setAttribute('stroke', p.pump_flow > 0.05 && p.valve_open ? '#6aa7d8' : '#4b3d32'));
+  ['pipe1', 'pipe2'].forEach((id) => $(id).setAttribute('stroke', p.pump_flow > 0.05 && p.valve_open ? '#6aa9ff' : '#3a4470'));
   $('drips').setAttribute('opacity', p.puck_flow > 0.05 ? 1 : 0);
   const fill = Math.min(p.cup_weight / 50, 1) * 40;
   $('cupFill').setAttribute('y', 200 - fill); $('cupFill').setAttribute('height', fill);
@@ -511,7 +554,7 @@ function drawChart(points) {
   const maxW = Math.max(40, ...pts.map((p) => p.weight));
   const yR = (v) => h - pad.b - (v / maxW) * (h - pad.t - pad.b);
 
-  ctx.strokeStyle = '#3a2f27'; ctx.fillStyle = '#a8988a'; ctx.font = '11px -apple-system, sans-serif'; ctx.lineWidth = 1;
+  ctx.strokeStyle = '#2a3150'; ctx.fillStyle = '#a3acd3'; ctx.font = '11px -apple-system, sans-serif'; ctx.lineWidth = 1;
   for (let b = 0; b <= 12; b += 3) {
     ctx.beginPath(); ctx.moveTo(pad.l, yL(b)); ctx.lineTo(w - pad.r, yL(b)); ctx.stroke();
     ctx.fillText(b, 8, yL(b) + 4);
@@ -521,8 +564,8 @@ function drawChart(points) {
     ctx.fillText(t + 's', x(t) - 8, h - 6);
   }
   const series = [
-    ['pressure', '#d9a066', yL], ['pump_flow', '#6aa7d8', yL], ['puck_flow', '#6cc28b', yL],
-    ['weight', '#c9a3e6', yR], ['temp', '#e0675a', (v) => yL(v / 10)],
+    ['pressure', '#5ce1c3', yL], ['pump_flow', '#6aa9ff', yL], ['puck_flow', '#8ce99a', yL],
+    ['weight', '#c9a3e6', yR], ['temp', '#ef476f', (v) => yL(v / 10)],
   ];
   for (const [key, color, y] of series) {
     ctx.strokeStyle = color; ctx.lineWidth = key === 'pressure' ? 2.2 : 1.6; ctx.beginPath();
@@ -530,7 +573,7 @@ function drawChart(points) {
     ctx.stroke();
   }
   ctx.setLineDash([5, 4]);
-  for (const [key, color] of [['target_pressure', '#d9a066'], ['target_flow', '#6aa7d8']]) {
+  for (const [key, color] of [['target_pressure', '#5ce1c3'], ['target_flow', '#6aa9ff']]) {
     ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.beginPath();
     let drawing = false;
     for (const p of pts) {
@@ -554,5 +597,6 @@ async function refresh() {
 setInterval(refresh, 120);
 refresh();
 </script>
+<script type="module" src="/assets/pixel-font.js"></script>
 </body>
 </html>

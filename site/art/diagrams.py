@@ -1,39 +1,39 @@
-"""Draws the documentation diagrams: python3 site/docgen/diagrams.py docs/diagrams"""
+"""Draws the documentation diagrams: python3 site/art/diagrams.py docs/diagrams"""
 import math, sys, os
 out = sys.argv[1]
 
 STYLE = """<style>
-  .bg{fill:#221b16}
-  .box{fill:#2b231d;stroke:#4a3d33;stroke-width:1.5}
-  .core{fill:#3a2b1d;stroke:#d9a066;stroke-width:1.5}
-  .mains{fill:none;stroke:#e0675a;stroke-width:1.5;stroke-dasharray:6 5}
-  .hot{fill:#3a221d;stroke:#e0675a;stroke-width:1.5}
-  .ok{fill:#24332a;stroke:#6cc28b;stroke-width:1.5}
-  .t{fill:#f1e7dd;font:600 15px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
-  .s{fill:#a8988a;font:13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
-  .m{fill:#d9a066;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
-  .r{fill:#e0675a;font:600 13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
-  .g{fill:#6cc28b;font:600 13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
-  .l{stroke:#a8988a;stroke-width:1.5;fill:none}
-  .la{stroke:#d9a066;stroke-width:2;fill:none}
-  .grid{stroke:#3a2f27;stroke-width:1}
+  .bg{fill:#10131f}
+  .box{fill:#1b2136;stroke:#0a0c16;stroke-width:3}
+  .core{fill:#163a3a;stroke:#5ce1c3;stroke-width:3}
+  .mains{fill:none;stroke:#ef476f;stroke-width:3;stroke-dasharray:9 6}
+  .hot{fill:#3a1426;stroke:#ef476f;stroke-width:3}
+  .ok{fill:#173326;stroke:#8ce99a;stroke-width:3}
+  .t{fill:#eef1ff;font:700 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase}
+  .s{fill:#a3acd3;font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .m{fill:#b8fff0;font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .r{fill:#ef476f;font:700 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .g{fill:#8ce99a;font:700 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .l{stroke:#a3acd3;stroke-width:2;fill:none}
+  .la{stroke:#5ce1c3;stroke-width:3;fill:none}
+  .grid{stroke:#252c48;stroke-width:1}
 </style>"""
-DEFS = """<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a8988a"/></marker>
-<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9a066"/></marker></defs>"""
+DEFS = """<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a3acd3"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5ce1c3"/></marker></defs>"""
 
 def svg(name, w, h, title, body):
     s = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{title}">
 <title>{title}</title>
 {DEFS}
 {STYLE}
-<rect class="bg" x="0" y="0" width="{w}" height="{h}" rx="12"/>
+<rect class="bg" x="0" y="0" width="{w}" height="{h}"/>\n<rect x="3" y="3" width="{w-6}" height="{h-6}" fill="none" stroke="#252c48" stroke-width="2"/>
 {body}
 </svg>
 '''
     open(os.path.join(out, name), 'w').write(s)
 
 def box(x, y, w, h, title, lines=(), cls="box", tcls="t"):
-    o = [f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="9"/>']
+    o = [f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" shape-rendering="crispEdges"/>']
     n = 1 + len(lines)
     y0 = y + h / 2 - (n - 1) * 10 + 5
     o.append(f'<text class="{tcls}" x="{x+w/2}" y="{y0}" text-anchor="middle">{title}</text>')
@@ -136,8 +136,8 @@ for i, (fire, acc) in enumerate(fires):
     x = x0 + i * w_c
     b.append(f'<line class="grid" x1="{x}" y1="70" x2="{x}" y2="330"/>')
     if fire:
-        b.append(f'<rect x="{x+6}" y="{mid-50}" width="{w_c-12}" height="100" rx="6" fill="#d9a066" fill-opacity="0.18"/>')
-    b.append(f'<rect class="{"core" if fire else "box"}" x="{x+8}" y="200" width="{w_c-16}" height="40" rx="6"/>')
+        b.append(f'<rect x="{x+6}" y="{mid-50}" width="{w_c-12}" height="100" fill="#5ce1c3" fill-opacity="0.18"/>')
+    b.append(f'<rect class="{"core" if fire else "box"}" x="{x+8}" y="200" width="{w_c-16}" height="40"/>')
     b.append(text(x + w_c/2, 225, "stroke" if fire else "skip", "g" if fire else "s", "middle"))
     b.append(text(x + w_c/2, 275, str(acc + (100 if fire else 0)), "m", "middle"))
     b.append(text(x + w_c/2, 300, f"→ {acc}", "m", "middle"))
@@ -164,7 +164,7 @@ phases = [(0, 8, "Fill", "4 ml/s, max 2 bar", "until 1.5 bar"), (8, 13, "Soak", 
           (13, 17, "Ramp", "ease out to 9", "4 s"), (17, 37, "Decline", "9 → 6 bar", "until 36 g")]
 for i, (a, z, name, d1, d2) in enumerate(phases):
     if i % 2 == 0:
-        b.append(f'<rect x="{X(a)}" y="{T}" width="{X(z)-X(a)}" height="{H}" fill="#2b231d"/>')
+        b.append(f'<rect x="{X(a)}" y="{T}" width="{X(z)-X(a)}" height="{H}" fill="#151a2b"/>')
     b.append(text((X(a)+X(z))/2, T + 18, name, "t", "middle"))
 pts = []
 for i in range(0, 81):
@@ -176,7 +176,7 @@ for i in range(1, 41):
     pts.append((13 + 4 * u, 2 + 7 * e))
 pts.append((37, 6.0))
 d = "M" + " L".join(f"{X(t):.1f},{Y(p):.1f}" for t, p in pts)
-b.append(f'<path d="{d}" fill="none" stroke="#d9a066" stroke-width="3"/>')
+b.append(f'<path d="{d}" fill="none" stroke="#5ce1c3" stroke-width="4"/>')
 for (a, z, name, d1, d2) in phases:
     cx = (X(a)+X(z))/2
     b.append(text(cx, T + 40, d1, "s", "middle"))
@@ -186,7 +186,7 @@ svg("profile.svg", 880, 400, "Target pressure over a Preinfusion plus decline sh
 
 # 6. Wiring
 b = []
-b.append(f'<rect class="mains" x="610" y="20" width="380" height="520" rx="12"/>')
+b.append(f'<rect class="mains" x="610" y="20" width="380" height="520"/>')
 b.append(text(978, 44, "Mains side: dangerous voltage", "r", "end"))
 b.append(box(300, 170, 200, 260, "ESP32", ["ESP32-WROOM-32"], "core"))
 b.append(box(40, 40, 180, 60, "5 V supply", ["powers ESP32 + modules"]))
