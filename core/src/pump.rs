@@ -1,5 +1,9 @@
-use crate::actuators::psm;
-use crate::functional::espresso_state::EspressoStateSnapshot;
+//! Pump model and pressure/flow control.
+//!
+//! Constants and curve from Gaggiuino, assuming a similar vibratory pump:
+//! https://github.com/Zer0-bit/gaggiuino/blob/release/stm32-blackpill/src/peripherals/pump.cpp
+
+use crate::snapshot::EspressoStateSnapshot;
 
 pub const PRESSURE_INEFFICIENCY_COEFFICIENT: [f32; 7] =
     [0.045, 0.015, 0.0033, 0.000685, 0.000045, 0.009, -0.0018];
@@ -7,35 +11,9 @@ pub const PRESSURE_INEFFICIENCY_COEFFICIENT: [f32; 7] =
 pub static FLOW_PER_CLICK_AT_ZERO_BAR: f32 = 0.27;
 pub static MAX_PUMP_CLICKS_PER_SECOND: i32 = 50;
 pub static FPC_MULTIPLIER: f32 = 1.2;
-pub static PUMP_RANGE: u8 = 100;
+pub const PUMP_RANGE: u8 = 100;
 
-struct PumpState {
-    clicks: u16,
-}
-
-pub struct PumpConfig {
-    flow_per_click_at_zero_bar: f32,
-    max_pump_clicks_per_second: i32,
-    fpc_multiplier: f32,
-}
-impl PumpConfig {
-    pub fn default() -> PumpConfig {
-        return PumpConfig {
-            flow_per_click_at_zero_bar: FLOW_PER_CLICK_AT_ZERO_BAR,
-            max_pump_clicks_per_second: MAX_PUMP_CLICKS_PER_SECOND,
-            fpc_multiplier: FPC_MULTIPLIER,
-        };
-    }
-}
-
-// constants pulle from gaggiuino assuming the pump will be similar.
-// https://github.com/Zer0-bit/gaggiuino/blob/release/stm32-blackpill/src/peripherals/pump.cpp
-
-pub fn pump_init(power_line_frequency: i32, pump_flow_at_zero: f32) -> PumpConfig {
-    return PumpConfig::default();
-}
-
-fn get_pump_pct(
+pub fn get_pump_pct(
     target_pressure: &f32,
     flow_restriction: &f32,
     current_state: &EspressoStateSnapshot,
@@ -70,28 +48,18 @@ fn get_pump_pct(
     0.0
 }
 
-pub fn set_pump_pressure(
+/// Pump power (0..=PUMP_RANGE) to hold `target_pressure`, with flow capped at
+/// `flow_restriction` (Gaggiuino `setPumpPressure`).
+pub fn pressure_control_power(
     target_pressure: &f32,
     flow_restriction: &f32,
     current_state: &EspressoStateSnapshot,
-) {
+) -> u8 {
     let pump_pct = get_pump_pct(target_pressure, flow_restriction, current_state);
-    set_pump_to_raw_value((pump_pct * PUMP_RANGE as f32) as u8);
+    (pump_pct * PUMP_RANGE as f32) as u8
 }
 
-pub fn set_pump_off() {
-    pump_set(0);
-}
-
-pub fn set_pump_full_on() {
-    pump_set(PUMP_RANGE);
-}
-
-fn set_pump_to_raw_value(val: u8) {
-    pump_set(val);
-}
-
-fn get_pump_flow_per_click(pressure: &f32) -> f32 {
+pub fn get_pump_flow_per_click(pressure: &f32) -> f32 {
     if pressure == &0.0 {
         return FLOW_PER_CLICK_AT_ZERO_BAR * FPC_MULTIPLIER;
     }
@@ -113,7 +81,7 @@ pub fn get_pump_flow(cps: i32, pressure: &f32) -> f32 {
     (cps as f32) * get_pump_flow_per_click(pressure)
 }
 
-fn get_clicks_per_second_for_flow(flow: &f32, pressure: &f32) -> f32 {
+pub fn get_clicks_per_second_for_flow(flow: &f32, pressure: &f32) -> f32 {
     if flow == &0.0 {
         return 0.0;
     }
@@ -122,23 +90,20 @@ fn get_clicks_per_second_for_flow(flow: &f32, pressure: &f32) -> f32 {
     cps.min(MAX_PUMP_CLICKS_PER_SECOND as f32)
 }
 
-fn set_pump_flow(
+/// Pump power to hold `target_flow`, switching to pressure control near
+/// `pressure_restriction` (Gaggiuino `setPumpFlow`).
+pub fn flow_control_power(
     target_flow: &f32,
     pressure_restriction: &f32,
     current_state: &EspressoStateSnapshot,
-) {
+) -> u8 {
     if pressure_restriction > &0.0 && current_state.pressure > pressure_restriction * &0.5 {
-        set_pump_pressure(pressure_restriction, target_flow, current_state);
+        pressure_control_power(pressure_restriction, target_flow, current_state)
     } else {
         let pump_pct = get_clicks_per_second_for_flow(target_flow, &current_state.pressure)
             / MAX_PUMP_CLICKS_PER_SECOND as f32;
-        set_pump_to_raw_value((pump_pct * PUMP_RANGE as f32) as u8);
+        (pump_pct * PUMP_RANGE as f32) as u8
     }
-}
-
-fn pump_set(val: u8) {
-    // PSM_RANGE == PUMP_RANGE == 100, as in Gaggiuino.
-    psm::set(val.min(PUMP_RANGE) as u32);
 }
 
 #[cfg(test)]
@@ -211,7 +176,7 @@ mod tests {
             time: std::time::SystemTime::now(),
             elapsed_time_from_last_read: std::time::Duration::from_millis(100),
             estimated_weight: 0.0,
-            measured_flow: crate::sensors::flow::Flow { enter: 0.0, exit: 0.0 },
+            measured_flow: crate::snapshot::Flow { enter: 0.0, exit: 0.0 },
             espresso_flow: 0.0,
             pressure_change_speed: 0.0,
             pump_flow: 0.0,
@@ -231,7 +196,7 @@ mod tests {
             time: std::time::SystemTime::now(),
             elapsed_time_from_last_read: std::time::Duration::from_millis(100),
             estimated_weight: 0.0,
-            measured_flow: crate::sensors::flow::Flow { enter: 0.0, exit: 0.0 },
+            measured_flow: crate::snapshot::Flow { enter: 0.0, exit: 0.0 },
             espresso_flow: 0.0,
             pressure_change_speed: 0.5,  // Rising
             pump_flow: 0.0,
@@ -257,7 +222,7 @@ mod tests {
             time: std::time::SystemTime::now(),
             elapsed_time_from_last_read: std::time::Duration::from_millis(100),
             estimated_weight: 0.0,
-            measured_flow: crate::sensors::flow::Flow { enter: 0.0, exit: 0.0 },
+            measured_flow: crate::snapshot::Flow { enter: 0.0, exit: 0.0 },
             espresso_flow: 0.0,
             pressure_change_speed: 0.0,  // Stable
             pump_flow: 1.5,
@@ -282,7 +247,7 @@ mod tests {
             time: std::time::SystemTime::now(),
             elapsed_time_from_last_read: std::time::Duration::from_millis(100),
             estimated_weight: 0.0,
-            measured_flow: crate::sensors::flow::Flow { enter: 0.0, exit: 0.0 },
+            measured_flow: crate::snapshot::Flow { enter: 0.0, exit: 0.0 },
             espresso_flow: 0.0,
             pressure_change_speed: -0.3,  // Falling
             pump_flow: 1.5,

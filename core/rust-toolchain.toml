@@ -1,0 +1,4 @@
+# This crate is also built for the ESP32 (as a firmware dependency), but
+# running `cargo test` in this folder builds it for the Mac.
+[toolchain]
+channel = "stable"

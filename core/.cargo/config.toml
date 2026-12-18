@@ -1,0 +1,4 @@
+# Override the parent folder's ESP32 target so tests run on the Mac.
+# (Cargo has no "build for host" value here, so the Apple Silicon target is named.)
+[build]
+target = "aarch64-apple-darwin"

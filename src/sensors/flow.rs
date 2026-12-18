@@ -1,27 +1,8 @@
 use anyhow::Result;
-use serde::Serialize;
 use crate::board::board::Board;
 
-#[derive(Debug, Clone, Serialize)]
-pub struct Flow {
-    pub enter: f32,  // mL/min
-    pub exit: f32,   // mL/min
-}
-
-/// Convert ADC value to flow rate in mL/min
-///
-/// PLACEHOLDER: Linear approximation for testing
-/// TODO: Replace with actual flow sensor datasheet conversion once available
-///
-/// Assumptions (valid for testing):
-/// - ADC 0 → 0 mL/min
-/// - ADC 4095 → 5 mL/min (typical espresso pump flow)
-fn convert_adc_to_flow(adc_value: u16) -> f32 {
-    let max_adc = 4095.0;
-    let max_flow = 5.0;  // mL/min
-
-    (adc_value as f32 / max_adc) * max_flow
-}
+pub use annita_core::snapshot::Flow;
+use annita_core::conversions::flow_adc_to_flow as convert_adc_to_flow;
 
 /// Read flow from enter and exit sensors
 ///
@@ -45,18 +26,4 @@ pub fn read_flow(_board: &mut Board) -> Result<Flow> {
                 enter, exit);
 
     Ok(Flow { enter, exit })
-}
-
-/// Calculate net espresso flow through group head
-///
-/// Net flow = water in - espresso out
-/// Positive = water accumulating (pressure building)
-/// Negative = more espresso coming out than water in (shouldn't happen)
-pub fn calculate_espresso_flow(board: &mut Board) -> Result<f32> {
-    let current_flow = read_flow(board)?;
-    let net_flow = current_flow.enter - current_flow.exit;
-
-    log::debug!("Net espresso flow: {}mL/min", net_flow);
-
-    Ok(net_flow)
 }

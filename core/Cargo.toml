@@ -1,0 +1,10 @@
+[package]
+name = "annita-core"
+version = "0.1.0"
+edition = "2021"
+description = "Hardware-independent espresso control logic, shared by the ESP32 firmware and the desktop simulator"
+
+[dependencies]
+anyhow = "1"
+log = { version = "0.4", default-features = false }
+serde = { version = "1", features = ["derive"] }

@@ -27,7 +27,6 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use crate::actuators::pump::PumpConfig;
 use crate::actuators::psm;
 
 /// Name the machine advertises over BLE (kept short: adverts are 31 bytes).
@@ -56,7 +55,6 @@ pub struct Board<'a> {
     // pub temperature_sensor_three: Gpio22,
     pub boiller_state: BoillerState,
     button: PinDriver<'a, Gpio25, Input>,
-    pub pump_config: PumpConfig,
     pub ble_device: &'a mut BLEDevice, // pub bluetooth: BLEClient,
     pub ble_services: HashMap<String, Arc<mutex::Mutex<BLEService>>>,
     pub ble_characteristics: HashMap<String, Arc<mutex::Mutex<BLECharacteristic>>>,
@@ -113,7 +111,6 @@ impl<'a> Board<'a> {
         };
         let zc_pin = p.pins.gpio33;
         let d0_pin = p.pins.gpio23;
-        let pump_config = PumpConfig::default();
 
         // Create the zero-crossing pin and control pin
         let zc = unsafe { AnyIOPin::new(zc_pin.pin()) };
@@ -141,7 +138,6 @@ impl<'a> Board<'a> {
             temperature_sensor_one,
             temperature_sensor_two,
             // temperature_sensor_three,
-            pump_config,
             ble_device,
             ble_services,
             ble_characteristics,
@@ -215,6 +211,23 @@ impl<'a> Board<'a> {
         // Configure Advertiser Data
         new_characteristic
     }
+    /// Send a snapshot to the app over the `snapshot_state` characteristic.
+    pub fn publish_snapshot(&self, snapshot: &annita_core::snapshot::EspressoStateSnapshot) {
+        let json = match serde_json::to_string(snapshot) {
+            Ok(j) => j,
+            Err(e) => {
+                log::error!("Failed to serialize snapshot: {:?}", e);
+                return;
+            }
+        };
+        match self.ble_characteristics.get("snapshot_state") {
+            Some(characteristic) => {
+                characteristic.lock().set_value(json.as_bytes()).notify();
+            }
+            None => log::warn!("snapshot_state characteristic not registered yet"),
+        }
+    }
+
     pub fn set_three_way_valve_on(&mut self) {
         self.set_three_way_valve(true);
     }

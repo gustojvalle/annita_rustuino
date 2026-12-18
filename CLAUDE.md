@@ -26,7 +26,10 @@ Heavily inspired by **Gaggiuino** (https://gaggiuino.github.io/#/) — similar a
 
 | File | Purpose |
 |------|---------|
-| `src/main.rs` | Entry point, global state (BOARD, CONFIG, STACK), main event loop |
+| `src/main.rs` | Entry point: board init, BLE setup, loop calling `Controller::tick` every 250 ms |
+| `core/` | `annita-core`: hardware-independent logic (pump curve, shot controller, snapshots, conversions). Tests run on the Mac: `cd core && cargo test` |
+| `simulator/` | Desktop simulator + browser UI running `annita-core` against a simulated machine: `cd simulator && cargo run` |
+| `src/board_io.rs` | Implements `annita_core::io::MachineIo` for the real board |
 | `src/board/board.rs` | Hardware abstraction: GPIO, SPI, BLE initialization |
 | `src/sensors/` | Temperature, pressure, flow reading (some unimplemented) |
 | `src/actuators/` | Pump, boiler, three-way valve, PSM (zero-crossing) |

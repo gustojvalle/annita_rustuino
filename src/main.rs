@@ -1,3 +1,4 @@
+use annita_core::shot::{Controller, EspressoConfig, TICK_PERIOD};
 use anyhow::Result;
 use esp32_nimble::{uuid128, NimbleProperties};
 use esp_idf_hal::gpio::Gpio19;
@@ -5,43 +6,16 @@ use esp_idf_hal::gpio::Gpio2;
 use esp_idf_hal::gpio::PinDriver;
 use esp_idf_sys as _;
 use esp_wifi_standard::board::board::Board;
+use esp_wifi_standard::board_io::BoardIo;
 use esp_wifi_standard::coffee_machine::config::CoffeeMachineConfig;
-use esp_wifi_standard::functional::{self, espresso_state::EspressoStateSnapshot};
-use esp_wifi_standard::{BOARD, ESPRESSO_SYSTEM_STACK};
-use once_cell::sync::OnceCell;
 use serde::Deserialize;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[derive(Deserialize)]
 struct Res {
     led: Option<bool>,
-}
-
-static MACHINE_CONFIG: OnceCell<Arc<Mutex<CoffeeMachineConfig>>> = OnceCell::new();
-
-/// How often the idle loop sends a sensor snapshot to the app.
-const IDLE_SNAPSHOT_PERIOD: Duration = Duration::from_secs(1);
-
-fn init_board() -> Result<()> {
-    let board = Board::<'static>::init()?;
-    BOARD
-        .set(Arc::new(Mutex::new(board)))
-        .map_err(|_| anyhow::anyhow!("BOARD already initialized"))
-}
-
-fn init_espresso_memory_stack() -> Result<()> {
-    ESPRESSO_SYSTEM_STACK
-        .set(Mutex::new(Vec::new()))
-        .map_err(|_| anyhow::anyhow!("ESPRESSO_SYSTEM_STACK already initialized"))
-}
-
-fn init_machine_config(board: &mut Board) -> Result<()> {
-    let machine_configuration = CoffeeMachineConfig::default(board)?;
-    MACHINE_CONFIG
-        .set(Arc::new(Mutex::new(machine_configuration)))
-        .map_err(|_| anyhow::anyhow!("MACHINE_CONFIG already initialized"))
 }
 
 fn init_bluetooth(
@@ -144,37 +118,17 @@ fn main() -> Result<()> {
     esp_idf_svc::log::EspLogger::initialize_default();
 
     thread::sleep(Duration::from_secs(5));
-    init_espresso_memory_stack()?;
-    init_board()?;
+    let mut board = Board::<'static>::init()?;
     log::info!("Board initialized");
 
-    let board_clone_main = BOARD
-        .get()
-        .ok_or_else(|| anyhow::anyhow!("BOARD not initialized"))?
-        .clone();
+    let machine_config = CoffeeMachineConfig::default(&mut board)?;
+    let machine_config_string = serde_json::to_string(&machine_config)?;
 
-    functional::espresso::init_espresso_config();
+    let mut onboard_led = board.onboard_led.clone();
+    let mut three_way_valve = board.three_way_valve.clone();
+    init_bluetooth(&mut board, &mut onboard_led, &mut three_way_valve);
 
-    let mut board_main = board_clone_main
-        .lock()
-        .map_err(|e| anyhow::anyhow!("Failed to lock BOARD: {:?}", e))?;
-
-    init_machine_config(&mut board_main)?;
-    let machine_config_string = {
-        let machine_config = MACHINE_CONFIG
-            .get()
-            .ok_or_else(|| anyhow::anyhow!("MACHINE_CONFIG not initialized"))?;
-        let machine_lock = machine_config
-            .lock()
-            .map_err(|e| anyhow::anyhow!("Failed to lock MACHINE_CONFIG: {:?}", e))?;
-        serde_json::to_string(&*machine_lock)?
-    };
-
-    let mut onboard_led = board_main.onboard_led.clone();
-    let mut three_way_valve = board_main.three_way_valve.clone();
-    init_bluetooth(&mut board_main, &mut onboard_led, &mut three_way_valve);
-
-    if let Some(config_char) = board_main.ble_characteristics.get("machine_configuration") {
+    if let Some(config_char) = board.ble_characteristics.get("machine_configuration") {
         config_char
             .lock()
             .set_value(machine_config_string.as_bytes())
@@ -183,22 +137,14 @@ fn main() -> Result<()> {
         log::error!("machine_configuration characteristic not found");
     }
 
+    // Shot control lives in annita-core; the same Controller runs in the simulator.
+    let mut controller = Controller::new(EspressoConfig::default());
     log::info!("Starting main loop");
-    let mut last_idle_snapshot = Instant::now() - IDLE_SNAPSHOT_PERIOD;
 
     loop {
-        if board_main.get_button_state() {
-            log::info!("Brew button pressed");
-            functional::espresso::do_espresso(&mut board_main);
-        } else if last_idle_snapshot.elapsed() >= IDLE_SNAPSHOT_PERIOD {
-            // Keep the app's dashboard live while idle (temperature, pressure).
-            last_idle_snapshot = Instant::now();
-            match EspressoStateSnapshot::get_state(&mut board_main) {
-                Ok(snapshot) => functional::espresso_state::publish_snapshot(&board_main, &snapshot),
-                Err(e) => log::warn!("Failed to read idle snapshot: {:?}", e),
-            }
+        if let Some(snapshot) = controller.tick(&mut BoardIo(&mut board)) {
+            board.publish_snapshot(&snapshot);
         }
-
-        thread::sleep(Duration::from_millis(100));
+        thread::sleep(TICK_PERIOD);
     }
 }
