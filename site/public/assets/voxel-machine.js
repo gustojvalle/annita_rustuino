@@ -5,7 +5,8 @@
 //
 //   const m = mountVoxelMachine(canvas, { onState });
 //   m.pull();      // demo shot: pump on, gauge up, drips, the cup fills
-//   m.set({ pressure, pumpOn, cup, flowing });  // drive it from a simulator
+//   m.set({ pressure, pumpOn, cup, flowing, spill });  // drive it from a simulator
+//   (spill 0..1: coffee that ran over a full cup, as a puddle on the tray)
 //
 // Drag (or use the arrow keys) to turn it. It stays where you leave it.
 
@@ -151,6 +152,15 @@ function buildDynamic(s) {
     cylY(cx, cz, 1.6, 2.5, level - 0.34, 'coffee');
     cylY(cx, cz, 1.6, level - 0.34, level, 'crema');
   }
+  if (s.spill > 0) {
+    // brimming: a dome of crema over the rim
+    cylY(cx, cz, 1.95, 5.2, 5.84, 'crema');
+    // a puddle on the drip tray, between the grille bars
+    const r = 2.4 + s.spill * 3.6;
+    const bar = (x, z) => z > 10.5 && z < 17 && x > 2 && x < 14 && ((x - 2) % 1.5) < 0.5;
+    fill(cx - r, cx + r, 1.5, 1.84, cz - r, cz + r, 'coffee', (x, y, z) =>
+      Math.hypot(x - cx, (z - cz) * 1.15) <= r && x > 1.3 && x < 14.7 && z > 2.3 && z < 17.2 && !bar(x, z));
+  }
   return v;
 }
 
@@ -185,7 +195,7 @@ export function mountVoxelMachine(canvas, { onState } = {}) {
   const zb = new Float32Array(RES * RES);
   const BG = hex('#0b0e1a'), BG2 = hex('#0e1222'), SHADOW = hex('#070912'), INK = hex('#05060c');
 
-  const state = { pressure: 0, pumpOn: false, cup: 0, flowing: false, shotT: -1 };
+  const state = { pressure: 0, pumpOn: false, cup: 0, flowing: false, spill: 0, shotT: -1 };
   const base = buildStatic();
   const baseFaces = facesOf(base);
   let faces = baseFaces, modelKey = '';
@@ -194,7 +204,7 @@ export function mountVoxelMachine(canvas, { onState } = {}) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function rebuildIfNeeded() {
-    const k = `${Math.round(state.pressure * 4)}|${state.pumpOn}|${Math.round(state.cup * 14)}`;
+    const k = `${Math.round(state.pressure * 4)}|${state.pumpOn}|${Math.round(state.cup * 14)}|${state.spill > 0 ? Math.round(state.spill * 12) + 1 : 0}`;
     if (k === modelKey) return;
     modelKey = k;
     faces = baseFaces.concat(facesOf(buildDynamic(state), base));
@@ -292,7 +302,8 @@ export function mountVoxelMachine(canvas, { onState } = {}) {
       if (zb[i - 1] > -1e8 || zb[i + 1] > -1e8 || zb[i - RES] > -1e8 || zb[i + RES] > -1e8) px[i] = INK;
     }
     for (const q of particles) {
-      point([q.x, q.y, q.z], q.kind === 'drip' ? DRIP : STEAM[q.life > 0.5 ? 0 : 1], q.kind === 'drip' ? 2 : (q.life > 0.6 ? 3 : 2), cyaw, syaw, cp, sp);
+      const wet = q.kind !== 'steam';
+      point([q.x, q.y, q.z], wet ? DRIP : STEAM[q.life > 0.5 ? 0 : 1], wet ? 2 : (q.life > 0.6 ? 3 : 2), cyaw, syaw, cp, sp);
     }
     ctx.putImageData(img, 0, 0);
   }
@@ -312,6 +323,11 @@ export function mountVoxelMachine(canvas, { onState } = {}) {
     if (state.flowing && Math.random() < dt * 16) {
       for (const sx of [7.25, 8.75]) particles.push({ kind: 'drip', x: sx, y: 10.4, z: 12.5, vy: 0, life: 1 });
     }
+    // overflowing: coffee spills over the rim and runs down the outside of the cup
+    if (state.flowing && state.spill > 0 && Math.random() < dt * 22) {
+      const a = Math.random() * Math.PI * 2;
+      particles.push({ kind: 'spill', a, x: 8 + Math.cos(a) * 2.1, y: 5.7, z: 12.5 + Math.sin(a) * 2.1, vy: -1, life: 1 });
+    }
     // steam off a full cup, and a wisp from the wand now and then
     const steamRate = (state.cup > 0.2 ? 7 : 0) + 1.2;
     if (!reduce && Math.random() < dt * steamRate) {
@@ -322,6 +338,12 @@ export function mountVoxelMachine(canvas, { onState } = {}) {
     }
     for (const q of particles) {
       if (q.kind === 'drip') { q.vy -= 30 * dt; q.y += q.vy * dt; if (q.y < cupTop()) q.life = 0; }
+      else if (q.kind === 'spill') {
+        // clings to the wall: slow at first, a bit faster lower down
+        q.vy -= 6 * dt; q.y += q.vy * dt;
+        q.x = 8 + Math.cos(q.a) * 2.1; q.z = 12.5 + Math.sin(q.a) * 2.1;
+        if (q.y < 1.9) q.life = 0;
+      }
       else { q.y += Math.abs(q.vy) * dt; q.x += (Math.random() - 0.5) * dt * 2; q.life -= dt * 0.45; }
     }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].life <= 0) particles.splice(i, 1);
@@ -368,6 +390,7 @@ export function mountVoxelMachine(canvas, { onState } = {}) {
     pull() {
       if (state.shotT >= 0) return false;
       state.cup = 0;
+      state.spill = 0;
       state.shotT = 0;
       return true;
     },
@@ -378,6 +401,7 @@ export function mountVoxelMachine(canvas, { onState } = {}) {
       if (next.pumpOn != null) state.pumpOn = !!next.pumpOn;
       if (next.cup != null) state.cup = Math.max(0, Math.min(1, next.cup));
       if (next.flowing != null) state.flowing = !!next.flowing;
+      if (next.spill != null) state.spill = Math.max(0, Math.min(1, next.spill));
     },
   };
 }

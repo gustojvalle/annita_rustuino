@@ -72,6 +72,9 @@
   @keyframes buzz { 0% { transform: translate(0,0); } 50% { transform: translate(1.2px,-0.6px); } 100% { transform: translate(0,0); } }
   .drip { animation: drip .5s linear infinite; }
   @keyframes drip { from { transform: translateY(0); opacity: 1; } to { transform: translateY(34px); opacity: .2; } }
+  .spill { stroke-dasharray: 5 4; animation: spill .35s linear infinite; }
+  @keyframes spill { to { stroke-dashoffset: -9; } }
+  #puddle, #cupRim { transition: rx .4s, opacity .3s; }
   .note { color: var(--muted); font-size: 11px; margin-top: 8px; }
   @media (max-width: 1150px) { main { grid-template-columns: 1fr; } }
 </style>
@@ -194,7 +197,15 @@
         <path d="M228 160 h44 l-5 40 h-34 z" fill="#efe6dc" opacity=".92"/>
         <clipPath id="cupClip"><path d="M228 160 h44 l-5 40 h-34 z"/></clipPath>
         <rect x="226" y="200" width="48" height="0" fill="#6b3f1f" clip-path="url(#cupClip)" id="cupFill"/>
+        <!-- overflow: coffee over the rim, down the cup, a puddle on the tray -->
+        <ellipse cx="250" cy="160" rx="23" ry="2.5" fill="#8a5a33" opacity="0" id="cupRim"/>
+        <g id="spillStreams" opacity="0" fill="none" stroke="#6b3f1f" stroke-width="2.5" stroke-linecap="round">
+          <path d="M226.5 160 L231.5 200 Q231 203 227 204" class="spill"/>
+          <path d="M273.5 160 L268.5 200 Q269 203 273 204" class="spill" style="animation-delay:-.17s"/>
+        </g>
         <rect x="222" y="203" width="56" height="5" rx="2" fill="#4d5a92"/>
+        <ellipse cx="250" cy="204" rx="0" ry="2.5" fill="#6b3f1f" id="puddle"/>
+        <text x="279" y="180" fill="#ef476f" font-size="11" font-weight="600" opacity="0" id="overflowLabel">overflow!</text>
         <text x="250" y="222" fill="#eef1ff" font-size="12" text-anchor="middle" id="cupLabel">0.0 g</text>
       </svg>
       <button class="brew" id="brewBtn">Brew switch: OFF</button>
@@ -328,7 +339,8 @@ window.annitaBackend = {
     vox.set({
       pressure: p.pressure,
       pumpOn: p.pump_power > 0,
-      cup: Math.min(p.cup_weight / 40, 1),
+      cup: Math.min(p.cup_weight / 50, 1),           // the cup holds 50 g (CUP_G)
+      spill: Math.max(0, p.cup_weight - 50) / 30,   // grams over the rim, puddle full at +30 g
       flowing: p.puck_flow > 0.05,
     });
     return s;
@@ -434,6 +446,8 @@ $('ticks').innerHTML = [0, 3, 6, 9, 12].map((b) => {
 
 function setToggle(el, on) { if (document.activeElement !== el) el.checked = on; }
 
+const CUP_G = 50; // what the cup holds; the website's 3D model uses the same
+
 function render(s) {
   const p = s.physics, c = s.controller, inp = s.inputs;
   $('state').textContent = c.state[0].toUpperCase() + c.state.slice(1); $('state').className = 'chip ' + c.state;
@@ -473,9 +487,16 @@ function render(s) {
   $('valveLabel').textContent = p.valve_open ? 'valve open' : 'valve closed';
   ['pipe1', 'pipe2'].forEach((id) => $(id).setAttribute('stroke', p.pump_flow > 0.05 && p.valve_open ? '#6aa9ff' : '#3a4470'));
   $('drips').setAttribute('opacity', p.puck_flow > 0.05 ? 1 : 0);
-  const fill = Math.min(p.cup_weight / 50, 1) * 40;
+  const fill = Math.min(p.cup_weight / CUP_G, 1) * 40;
   $('cupFill').setAttribute('y', 200 - fill); $('cupFill').setAttribute('height', fill);
+  // past the cup's capacity the rest runs over the rim and onto the tray
+  const over = Math.max(0, p.cup_weight - CUP_G);
+  $('cupRim').setAttribute('opacity', over > 0 ? 1 : 0);
+  $('spillStreams').setAttribute('opacity', over > 0 && p.puck_flow > 0.05 ? 1 : 0);
+  $('puddle').setAttribute('rx', over > 0 ? Math.min(8 + over, 36) : 0);
+  $('overflowLabel').setAttribute('opacity', over > 0 ? 1 : 0);
   $('cupLabel').textContent = p.cup_weight.toFixed(1) + ' g';
+  $('cupLabel').setAttribute('fill', over > 0 ? '#ef476f' : '#eef1ff');
   $('puck').setAttribute('fill', p.headspace_left > 0 ? '#6a4a32' : '#3d2616');
 
   // Controls

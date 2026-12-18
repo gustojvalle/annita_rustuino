@@ -88,7 +88,8 @@ window.annitaBackend = {
     vox.set({
       pressure: p.pressure,
       pumpOn: p.pump_power > 0,
-      cup: Math.min(p.cup_weight / 40, 1),
+      cup: Math.min(p.cup_weight / 50, 1),           // the cup holds 50 g (CUP_G)
+      spill: Math.max(0, p.cup_weight - 50) / 30,   // grams over the rim, puddle full at +30 g
       flowing: p.puck_flow > 0.05,
     });
     return s;
