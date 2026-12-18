@@ -13,7 +13,7 @@
 
 use serde::Serialize;
 
-use crate::profile::Profile;
+use crate::{profile::Profile, shot::Controller};
 
 pub const CHUNK_FIRST: u8 = 0x01;
 pub const CHUNK_LAST: u8 = 0x02;
@@ -123,6 +123,35 @@ impl ProfileStatus {
     }
 }
 
+/// Handle one reassembled profile upload (or upload error): validate it, make
+/// it the profile for the **next** shot, persist it with `save`, and return
+/// the status to notify. Shared by the firmware and the simulator.
+pub fn apply_profile_upload(
+    controller: &mut Controller,
+    upload: Result<Vec<u8>, String>,
+    save: impl FnOnce(&Profile) -> Result<(), String>,
+) -> ProfileStatus {
+    let profile = match upload.and_then(|bytes| parse_profile(&bytes)) {
+        Ok(p) => p,
+        Err(e) => {
+            log::warn!("Rejected profile upload: {e}");
+            return ProfileStatus::error(&controller.config.profile.name, e);
+        }
+    };
+    let name = profile.name.clone();
+    if let Err(e) = controller.set_profile(profile) {
+        return ProfileStatus::error(&controller.config.profile.name, e);
+    }
+    log::info!("Profile '{}' uploaded; used from the next shot", name);
+    match save(&controller.config.profile) {
+        Ok(()) => ProfileStatus::ok(&name),
+        Err(e) => {
+            log::error!("Profile active but not saved: {e}");
+            ProfileStatus { error: Some(format!("active, but not saved: {e}")), ..ProfileStatus::ok(&name) }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,6 +226,43 @@ mod tests {
         assert!(parse_profile(b"{nope").unwrap_err().contains("invalid profile JSON"));
         let bad = br#"{"name":"x","phases":[{"kind":"pressure","target":{"end":40}}]}"#;
         assert!(parse_profile(bad).unwrap_err().contains("target"));
+    }
+
+    #[test]
+    fn upload_applies_to_next_shot_and_saves() {
+        use crate::shot::EspressoConfig;
+        let mut c = Controller::new(EspressoConfig::default());
+        let flow = presets().swap_remove(2);
+        let json = serde_json::to_vec(&flow).unwrap();
+        let mut saved = None;
+        let status = apply_profile_upload(&mut c, Ok(json), |p| {
+            saved = Some(p.name.clone());
+            Ok(())
+        });
+        assert_eq!(status, ProfileStatus::ok("Flow 2 ml/s"));
+        assert_eq!(c.config.profile, flow);
+        assert_eq!(saved.as_deref(), Some("Flow 2 ml/s"));
+    }
+
+    #[test]
+    fn rejected_upload_keeps_profile_and_skips_save() {
+        use crate::shot::EspressoConfig;
+        let mut c = Controller::new(EspressoConfig::default());
+        let status = apply_profile_upload(&mut c, Ok(b"{nope".to_vec()), |_| panic!("must not save"));
+        assert!(!status.ok);
+        assert_eq!(status.active, "Classic 9 bar");
+        let status = apply_profile_upload(&mut c, Err("chunk without a first chunk".into()), |_| panic!());
+        assert_eq!(status.error.as_deref(), Some("chunk without a first chunk"));
+    }
+
+    #[test]
+    fn failed_save_still_activates_and_says_so() {
+        use crate::shot::EspressoConfig;
+        let mut c = Controller::new(EspressoConfig::default());
+        let json = serde_json::to_vec(&presets()[1]).unwrap();
+        let status = apply_profile_upload(&mut c, Ok(json), |_| Err("flash full".into()));
+        assert!(status.ok);
+        assert_eq!(status.error.as_deref(), Some("active, but not saved: flash full"));
     }
 
     #[test]

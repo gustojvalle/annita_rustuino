@@ -1,6 +1,11 @@
 //! Desktop simulator: runs the firmware's control logic (annita-core) against
 //! a simulated machine in real time, and serves a UI at http://localhost:8080.
+//! It also emulates the firmware's BLE characteristics over HTTP (`/ble/...`)
+//! so the app can run against it in dev mode.
+//!
+//! Usage: annita-sim [--lan]   (--lan also listens on the network, for a real tablet)
 
+mod ble;
 mod machine;
 mod server;
 
@@ -9,10 +14,12 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use annita_core::ble_protocol::{apply_profile_upload, ChunkAssembler, ProfileStatus};
 use annita_core::profile::PhaseKind;
 use annita_core::shot::{Controller, EspressoConfig, TICK_PERIOD};
 use serde::Serialize;
 
+use ble::BleEmulator;
 use machine::SimMachine;
 
 /// Physics step.
@@ -45,6 +52,41 @@ pub struct World {
     /// Values behind the "Simple" one-phase profile the sliders edit.
     pub simple_target: f32,
     pub simple_restriction: f32,
+    /// Emulated BLE characteristics (what the app sees in dev mode).
+    pub ble: BleEmulator,
+    pub profile_assembler: ChunkAssembler,
+    /// Reassembled profile uploads, handled on the next tick like the firmware does.
+    pub profile_inbox: VecDeque<Result<Vec<u8>, String>>,
+}
+
+impl World {
+    /// Same as the firmware's main loop: apply uploads, notify the status.
+    fn handle_profile_uploads(&mut self) {
+        while let Some(upload) = self.profile_inbox.pop_front() {
+            // The simulator keeps profiles in memory; "saving" always succeeds.
+            let status = apply_profile_upload(&mut self.controller, upload, |_| Ok(()));
+            self.ble.notify("shot_profile", status.to_json());
+        }
+    }
+}
+
+/// Value of `machine_configuration`, shaped like the firmware's
+/// CoffeeMachineConfig (set once at boot, as on the ESP).
+fn machine_configuration_json(machine: &SimMachine) -> String {
+    serde_json::json!({
+        "brew_temp_setpoint": 90,
+        "is_steam": false,
+        "mode": "ManualBrew",
+        "machine_snapshot": {
+            "boiler_temp": machine.physics.boiler_temp,
+            "pump_state": 0.0,
+            "valve_state": false,
+            "brew_button": false,
+            "steam_button": false,
+            "steam_button_on_time": null,
+        },
+    })
+    .to_string()
 }
 
 pub type Shared = Arc<Mutex<World>>;
@@ -96,10 +138,14 @@ fn run_simulation(world: Shared) {
                 Err(poisoned) => poisoned.into_inner(),
             };
             if step % steps_per_tick == 0 {
+                w.handle_profile_uploads();
                 let World { machine, controller, .. } = &mut *w;
                 let published = controller.tick(machine);
                 if let Some(snapshot) = published {
                     w.last_published = serde_json::to_value(&snapshot).ok();
+                    if let Ok(json) = serde_json::to_vec(&snapshot) {
+                        w.ble.notify("snapshot_state", json);
+                    }
                 }
                 let t = w.started.elapsed().as_secs_f32();
                 let setpoint = w.controller.setpoint();
@@ -141,14 +187,24 @@ fn main() -> anyhow::Result<()> {
         .map(|()| log::set_max_level(log::LevelFilter::Info))
         .map_err(|e| anyhow::anyhow!("logger: {e}"))?;
 
+    let machine = SimMachine::new();
+    let controller = Controller::new(EspressoConfig::default());
+    let mut ble = BleEmulator::new();
+    ble.set_value("shot_profile", ProfileStatus::ok(&controller.config.profile.name).to_json());
+    ble.set_value("machine_configuration", machine_configuration_json(&machine));
+    ble.set_value("snapshot_state", b"initializing snapshot no measures yet".to_vec());
+
     let world: Shared = Arc::new(Mutex::new(World {
-        machine: SimMachine::new(),
-        controller: Controller::new(EspressoConfig::default()),
+        machine,
+        controller,
         last_published: None,
         chart: VecDeque::new(),
         started,
         simple_target: 9.0,
         simple_restriction: 2.0,
+        ble,
+        profile_assembler: ChunkAssembler::new(),
+        profile_inbox: VecDeque::new(),
     }));
 
     let sim_world = world.clone();
@@ -157,6 +213,10 @@ fn main() -> anyhow::Result<()> {
         .spawn(move || run_simulation(sim_world))?;
 
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8080);
+    let lan = std::env::args().any(|a| a == "--lan");
     log::info!("Simulator running: open http://localhost:{port}");
-    server::serve(world, port)
+    if lan {
+        log::warn!("--lan: listening on all network interfaces (no authentication); use on a trusted network only");
+    }
+    server::serve(world, port, lan)
 }

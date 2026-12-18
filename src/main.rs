@@ -1,4 +1,4 @@
-use annita_core::ble_protocol::{parse_profile, ChunkAssembler, ProfileStatus};
+use annita_core::ble_protocol::{apply_profile_upload, ChunkAssembler, ProfileStatus};
 use annita_core::shot::{Controller, EspressoConfig, TICK_PERIOD};
 use anyhow::Result;
 use esp32_nimble::{uuid128, NimbleProperties};
@@ -207,8 +207,8 @@ fn main() -> Result<()> {
     }
 }
 
-/// Apply profiles uploaded over BLE: validate, use for the next shot, save to
-/// flash, and notify the app with a ProfileStatus.
+/// Apply profiles uploaded over BLE (shared logic in annita-core) and notify
+/// the app with the resulting ProfileStatus.
 fn handle_profile_uploads(
     inbox: &ProfileInbox,
     controller: &mut Controller,
@@ -220,35 +220,10 @@ fn handle_profile_uploads(
         Err(poisoned) => poisoned.into_inner().drain(..).collect(),
     };
     for upload in uploads {
-        let status = match upload.and_then(|bytes| parse_profile(&bytes)) {
-            Ok(profile) => {
-                let name = profile.name.clone();
-                match controller.set_profile(profile) {
-                    Ok(()) => {
-                        log::info!("Profile '{}' uploaded; used from the next shot", name);
-                        let saved = match store.as_deref_mut() {
-                            Some(s) => s.save_active(&controller.config.profile).map_err(|e| format!("{e:?}")),
-                            None => Err("no flash storage".into()),
-                        };
-                        match saved {
-                            Ok(()) => ProfileStatus::ok(&name),
-                            Err(e) => {
-                                log::error!("Profile active but not saved: {e}");
-                                ProfileStatus {
-                                    error: Some(format!("active, but not saved: {e}")),
-                                    ..ProfileStatus::ok(&name)
-                                }
-                            }
-                        }
-                    }
-                    Err(e) => ProfileStatus::error(&controller.config.profile.name, e),
-                }
-            }
-            Err(e) => {
-                log::warn!("Rejected profile upload: {e}");
-                ProfileStatus::error(&controller.config.profile.name, e)
-            }
-        };
+        let status = apply_profile_upload(controller, upload, |profile| match store.as_deref_mut() {
+            Some(s) => s.save_active(profile).map_err(|e| format!("{e:?}")),
+            None => Err("no flash storage".into()),
+        });
         match board.ble_characteristics.get("shot_profile") {
             Some(c) => {
                 c.lock().set_value(status.to_json().as_bytes()).notify();

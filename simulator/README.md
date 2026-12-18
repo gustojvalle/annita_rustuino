@@ -11,6 +11,28 @@ cargo test           # model + controller tests
 
 Core logic tests: `cd core && cargo test`.
 
+## Using it from the app (dev mode)
+
+The simulator also emulates the firmware's BLE characteristics over HTTP, with
+the same names, UUIDs, payloads and chunked profile uploads as the real machine
+(docs/BLE_PROTOCOL.md). `<id>` is a characteristic name or UUID:
+
+| BLE | Simulator |
+|---|---|
+| list characteristics | `GET /ble` |
+| read | `GET /ble/<id>` |
+| write (with response, max 512 bytes) | `POST /ble/<id>` with the raw bytes as body |
+| subscribe to notifications | `GET /ble/<id>/notify` (Server-Sent Events, one `data:` line each) |
+
+Where the app runs → address to use:
+- macOS desktop build: `http://localhost:8080`
+- Android emulator: `http://10.0.2.2:8080`
+- A real tablet: start with `cargo run -- --lan` and use this Mac's IP address.
+  `--lan` listens on the whole network with no authentication; only use it on
+  a trusted network.
+
+CORS is open, so a Flutter web build works too.
+
 ## What you can do in the UI
 
 - Flip the **brew switch** (stays on until you switch it off, like the machine).

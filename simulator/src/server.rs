@@ -7,16 +7,30 @@
 //!                   flow_restriction (ml/s, 0 = no limit), target_pressure (bar)
 //!                   (both edit the one-phase "Simple" profile), preset (name),
 //!                   profile (a full profile as JSON)
+//!
+//! BLE emulation for the app's dev mode (docs/BLE_PROTOCOL.md; `<id>` is the
+//! characteristic's name or UUID):
+//! GET  /ble               device name and characteristics
+//! GET  /ble/<id>          read the value
+//! POST /ble/<id>          write the raw request body (max 512 bytes, like BLE)
+//! GET  /ble/<id>/notify   subscribe: Server-Sent Events, one `data:` line per notification
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use annita_core::profile::{presets, Profile};
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::ble::{lookup, CharacteristicInfo, CHARACTERISTICS, MAX_WRITE_BYTES};
 use crate::{Shared, LOGS};
+
+/// How often a notify stream checks for new notifications.
+const NOTIFY_POLL: Duration = Duration::from_millis(25);
+/// Comment line sent on idle notify streams so dead connections get noticed.
+const KEEPALIVE: Duration = Duration::from_secs(15);
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const MAX_BODY: usize = 16 * 1024;
@@ -36,9 +50,10 @@ struct Control {
     profile: Option<Profile>,
 }
 
-pub fn serve(world: Shared, port: u16) -> anyhow::Result<()> {
-    // Localhost only: the simulator is a development tool.
-    let listener = TcpListener::bind(("127.0.0.1", port))?;
+pub fn serve(world: Shared, port: u16, lan: bool) -> anyhow::Result<()> {
+    // Localhost only unless --lan: the simulator is a development tool.
+    let host = if lan { "0.0.0.0" } else { "127.0.0.1" };
+    let listener = TcpListener::bind((host, port))?;
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let world = world.clone();
@@ -75,6 +90,13 @@ fn handle(stream: TcpStream, world: &Shared) -> anyhow::Result<()> {
     reader.read_exact(&mut body)?;
 
     let mut stream = stream;
+    if method == "OPTIONS" {
+        // CORS preflight (the app may run as a Flutter web build).
+        return respond(&mut stream, "204 No Content", "text/plain", b"");
+    }
+    if path == "/ble" || path.starts_with("/ble/") {
+        return handle_ble(&mut stream, world, &method, &path, &body);
+    }
     match (method.as_str(), path.as_str()) {
         ("GET", "/") => respond(&mut stream, "200 OK", "text/html; charset=utf-8", INDEX_HTML.as_bytes()),
         ("GET", "/api/state") => {
@@ -95,11 +117,112 @@ fn handle(stream: TcpStream, world: &Shared) -> anyhow::Result<()> {
 fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) -> anyhow::Result<()> {
     write!(
         stream,
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n{CORS}Connection: close\r\n\r\n",
         body.len()
     )?;
     stream.write_all(body)?;
     Ok(())
+}
+
+const CORS: &str = "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\n";
+
+fn handle_ble(stream: &mut TcpStream, world: &Shared, method: &str, path: &str, body: &[u8]) -> anyhow::Result<()> {
+    let rest = path.trim_start_matches("/ble").trim_start_matches('/');
+    if rest.is_empty() {
+        let info = json!({ "name": "Annita (simulator)", "characteristics": CHARACTERISTICS });
+        return respond(stream, "200 OK", "application/json", info.to_string().as_bytes());
+    }
+    let (id, notify) = match rest.strip_suffix("/notify") {
+        Some(id) => (id, true),
+        None => (rest, false),
+    };
+    let Some(info) = lookup(id) else {
+        return respond(stream, "404 Not Found", "text/plain", b"unknown characteristic");
+    };
+    match (method, notify) {
+        ("GET", true) if info.notify => notify_stream(stream, world, info),
+        ("GET", false) if info.read => {
+            let value = world.lock().map(|w| w.ble.read(info.name)).unwrap_or_default();
+            respond(stream, "200 OK", "application/json", &value)
+        }
+        ("POST", false) if info.write => {
+            if body.len() > MAX_WRITE_BYTES {
+                let msg = format!("write larger than {MAX_WRITE_BYTES} bytes (BLE limit); send profiles in chunks");
+                return respond(stream, "400 Bad Request", "text/plain", msg.as_bytes());
+            }
+            ble_write(world, info, body);
+            respond(stream, "204 No Content", "text/plain", b"")
+        }
+        _ => respond(stream, "405 Method Not Allowed", "text/plain", b"not supported on this characteristic"),
+    }
+}
+
+/// A write to an emulated characteristic: what the firmware's on_write does.
+fn ble_write(world: &Shared, info: &CharacteristicInfo, body: &[u8]) {
+    let Ok(mut w) = world.lock() else { return };
+    match info.name {
+        "shot_profile" => {
+            let message = match w.profile_assembler.push(body) {
+                Ok(None) => return,
+                Ok(Some(bytes)) => Ok(bytes),
+                Err(e) => Err(e),
+            };
+            w.profile_inbox.push_back(message);
+        }
+        "machine_configuration" => {
+            // Firmware: {"led": bool} drives the onboard LED *and* the
+            // three-way valve, inverted (led true = pins low = valve closed).
+            // Other fields (e.g. "temperature") are ignored.
+            log::info!("machine_configuration write: {}", String::from_utf8_lossy(body));
+            #[derive(Deserialize)]
+            struct Res {
+                led: Option<bool>,
+            }
+            match serde_json::from_slice::<Res>(body) {
+                Ok(Res { led: Some(led) }) => {
+                    w.machine.physics.valve_open = !led;
+                    log::warn!(
+                        "Debug handler: three-way valve {} by the app's LED setting",
+                        if led { "closed" } else { "opened" }
+                    );
+                }
+                Ok(_) => {}
+                Err(e) => log::error!("Failed to deserialize JSON: {e:?}"),
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Server-Sent Events: each notification on the characteristic is one
+/// `data: <value>` event. Runs until the client disconnects.
+fn notify_stream(stream: &mut TcpStream, world: &Shared, info: &CharacteristicInfo) -> anyhow::Result<()> {
+    write!(
+        stream,
+        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n{CORS}Connection: keep-alive\r\n\r\n"
+    )?;
+    stream.flush()?;
+    let mut last_seq = world.lock().map(|w| w.ble.latest_seq()).unwrap_or(0);
+    let mut last_sent = Instant::now();
+    loop {
+        let pending = world
+            .lock()
+            .map(|w| w.ble.notifications_since(info.name, last_seq))
+            .unwrap_or_default();
+        for (seq, value) in pending {
+            // Values are single-line JSON; guard against stray newlines anyway.
+            let text = String::from_utf8_lossy(&value).replace(['\r', '\n'], " ");
+            write!(stream, "data: {text}\n\n")?;
+            last_seq = seq;
+            last_sent = Instant::now();
+        }
+        if last_sent.elapsed() >= KEEPALIVE {
+            write!(stream, ": keep-alive\n\n")?;
+            last_sent = Instant::now();
+        }
+        stream.flush()?;
+        thread::sleep(NOTIFY_POLL);
+    }
 }
 
 fn apply(world: &Shared, c: Control) -> Result<(), String> {
