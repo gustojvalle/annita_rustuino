@@ -2,7 +2,6 @@ use annita_core::ble_protocol::{apply_profile_upload, ChunkAssembler, ProfileSta
 use annita_core::shot::{Controller, EspressoConfig, TICK_PERIOD};
 use anyhow::Result;
 use esp32_nimble::{uuid128, NimbleProperties};
-use esp_idf_hal::gpio::Gpio19;
 use esp_idf_hal::gpio::Gpio2;
 use esp_idf_hal::gpio::PinDriver;
 use esp_idf_sys as _;
@@ -31,7 +30,6 @@ struct Res {
 fn init_bluetooth(
     board: &mut Board,
     onboard_led: &mut Arc<Mutex<PinDriver<'static, Gpio2, esp_idf_hal::gpio::Output>>>,
-    three_way_valve:&mut  Arc<Mutex<PinDriver<'static, Gpio19, esp_idf_hal::gpio::Output>>>,
     profile_inbox: ProfileInbox,
     initial_profile_status: &str,
 ) {
@@ -90,20 +88,15 @@ fn init_bluetooth(
         b"initializing configuration",
     );
 
+    // {"led": bool} switches the onboard LED. The three-way valve is driven
+    // only by the shot controller (energized while brewing, released at the
+    // end of every shot to vent the group), so nothing here may touch it.
     let onboard_led_clone = onboard_led.clone();
-    let three_way_valve_clone = three_way_valve.clone();
     machine_config_publisher.lock().on_write(move |val| {
         let mut onboard_led = match onboard_led_clone.lock() {
             Ok(led) => led,
             Err(e) => {
                 log::error!("Failed to lock onboard_led: {:?}", e);
-                return;
-            }
-        };
-        let mut three_way_valve = match three_way_valve_clone.lock() {
-            Ok(valve) => valve,
-            Err(e) => {
-                log::error!("Failed to lock three_way_valve: {:?}", e);
                 return;
             }
         };
@@ -126,9 +119,6 @@ fn init_bluetooth(
 
                     if let Err(e) = onboard_led.set_level(led_level) {
                         log::error!("Failed to set LED level: {:?}", e);
-                    }
-                    if let Err(e) = three_way_valve.set_level(led_level) {
-                        log::error!("Failed to set three way valve level: {:?}", e);
                     }
                 }
             }
@@ -178,11 +168,9 @@ fn main() -> Result<()> {
     let profile_inbox: ProfileInbox = Arc::new(Mutex::new(VecDeque::new()));
     let initial_status = ProfileStatus::ok(&controller.config.profile.name).to_json();
     let mut onboard_led = board.onboard_led.clone();
-    let mut three_way_valve = board.three_way_valve.clone();
     init_bluetooth(
         &mut board,
         &mut onboard_led,
-        &mut three_way_valve,
         profile_inbox.clone(),
         &initial_status,
     );

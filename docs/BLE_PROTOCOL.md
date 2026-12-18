@@ -7,7 +7,7 @@ the characteristics below. All payloads are UTF-8 JSON.
 |---|---|---|---|---|
 | `02550882-1f94-4b1e-a448-e2f7691ac386` | `799f64c7-362b-44b9-9413-2d2ee8e5a784` | `snapshot_state` | read, notify | Snapshot |
 | `497b30e0-c4be-4bca-8a38-cc74e84cd4ce` | `e0caff18-2598-4bac-86f7-50b06c3478a6` | `shot_profile` | write, read, notify | write: profile in chunks; read/notify: ProfileStatus |
-| `497b30e0-c4be-4bca-8a38-cc74e84cd4ce` | `35124b97-6292-4c46-ae49-21171df21527` | `machine_configuration` | read, write, notify | read: machine config; write: `{"led": bool}` (debug: also drives the valve) |
+| `497b30e0-c4be-4bca-8a38-cc74e84cd4ce` | `35124b97-6292-4c46-ae49-21171df21527` | `machine_configuration` | read, write, notify | read: machine config; write: `{"led": bool}` switches the onboard LED |
 
 ## Snapshot (`snapshot_state`)
 
@@ -105,4 +105,6 @@ transition 0–600 s, all numbers finite and non-negative. Every phase except
 the last needs at least one stop condition.
 
 The brew switch still starts and stops the shot. When the profile finishes the
-pump and valve switch off and the machine waits for the switch to be turned off.
+pump switches off, the three-way valve is released (venting the group to the
+drip tray) and the machine waits for the switch to be turned off. Only the shot
+controller moves the valve; no BLE message can.

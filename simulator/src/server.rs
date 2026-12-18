@@ -170,22 +170,16 @@ fn ble_write(world: &Shared, info: &CharacteristicInfo, body: &[u8]) {
             w.profile_inbox.push_back(message);
         }
         "machine_configuration" => {
-            // Firmware: {"led": bool} drives the onboard LED *and* the
-            // three-way valve, inverted (led true = pins low = valve closed).
-            // Other fields (e.g. "temperature") are ignored.
+            // Firmware: {"led": bool} switches the onboard LED (which the
+            // simulator doesn't draw). Other fields (e.g. "temperature") are
+            // ignored. The valve is the shot controller's alone.
             log::info!("machine_configuration write: {}", String::from_utf8_lossy(body));
             #[derive(Deserialize)]
             struct Res {
                 led: Option<bool>,
             }
             match serde_json::from_slice::<Res>(body) {
-                Ok(Res { led: Some(led) }) => {
-                    w.machine.physics.valve_open = !led;
-                    log::warn!(
-                        "Debug handler: three-way valve {} by the app's LED setting",
-                        if led { "closed" } else { "opened" }
-                    );
-                }
+                Ok(Res { led: Some(led) }) => log::info!("Onboard LED {}", if led { "on" } else { "off" }),
                 Ok(_) => {}
                 Err(e) => log::error!("Failed to deserialize JSON: {e:?}"),
             }
